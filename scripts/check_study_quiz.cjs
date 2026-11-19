@@ -608,6 +608,7 @@ async function run() {
       .getByRole("button", { name: "戻して始める", exact: true }).click();
     assert.equal(await page.evaluate(() => filtered().length), 12);
     await page.locator("#firstSemesterTab").click();
+    if (!(await page.locator("#setList").isVisible())) await page.locator("#changeSetButton").click();
     assert(!(await page.locator("#setList h3").allTextContents()).includes("物理の世界と先端技術 小テスト3回目"));
     assert(!(await page.locator("#setList h3").allTextContents()).includes("物理の世界と先端技術 講義内課題"));
     for (const name of ["経済学 期末 予想問題", "音声工学 期末 過去問", "人間中心設計 期末 過去問"]) {
