@@ -31,7 +31,7 @@ async function checkCurrentAnswer(page, question) {
   await page.locator("#answerButton").click();
   const feedback = await page.locator("#feedback").innerText();
   assert(feedback.startsWith(question.type === "free" ? "模範解答" : "正解"), `${question.id}: ${feedback}`);
-  if (["database-prediction", "database-fd-practice", "data-mining-prediction", "data-mining-compact", "database-quiz", "data-mining-quiz", "physics-advanced"].includes(question.category)) {
+  if (["database-prediction", "database-fd-practice", "data-mining-prediction", "data-mining-compact", "database-quiz", "data-mining-quiz", "physics-advanced", "physics-quiz3"].includes(question.category)) {
     assert.equal(await page.locator("#feedback .feedback-guide-toggle").count(), 1, question.id);
   }
 }
@@ -167,6 +167,9 @@ async function run() {
   vm.runInNewContext(await fs.readFile(path.join(root, "physics_questions.js"), "utf8"), data);
   const physicsQuestions = data.window.PHYSICS_ADVANCED_QUESTION_DATA;
   assert.equal(physicsQuestions.length, 12);
+  vm.runInNewContext(await fs.readFile(path.join(root, "physics_quiz3_questions.js"), "utf8"), data);
+  const physicsQuiz3 = data.window.PHYSICS_QUIZ3_QUESTION_DATA;
+  assert.equal(physicsQuiz3.length, 12);
 
   const server = http.createServer(async (request, response) => {
     try {
@@ -187,13 +190,13 @@ async function run() {
     browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || "chrome" });
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
-    page.setDefaultTimeout(5000);
+    page.setDefaultTimeout(Number(process.env.PLAYWRIGHT_TIMEOUT_MS) || 5000);
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(url);
     await page.waitForSelector("#setList .set-card");
     assert.equal(await page.locator("#secondSemesterTab").getAttribute("aria-selected"), "true");
-    assert.deepEqual(await page.locator("#setList h3").allTextContents(), ["データベース 小テスト", "データベース 予想問題", "FD・正規化 練習", "データマイニング 小テスト", "データマイニング 要点30問", "データマイニング 予想問題", "物理の世界と先端技術 講義内課題"]);
+    assert.deepEqual(await page.locator("#setList h3").allTextContents(), ["データベース 小テスト", "データベース 予想問題", "FD・正規化 練習", "データマイニング 小テスト", "データマイニング 要点30問", "データマイニング 予想問題", "物理の世界と先端技術 講義内課題", "物理の世界と先端技術 小テスト3回目"]);
     await startSet(page, "データベース 小テスト");
     assert.equal(await page.locator("#activeSetName").innerText(), "データベース 小テスト");
     assert.equal(await page.evaluate(() => filtered().length), 28);
@@ -234,18 +237,19 @@ async function run() {
 
     await page.locator("#listMode").click();
     await page.locator("#toggleCategoryEditorButton").click();
-    assert.equal(await page.locator("[data-category-row]").count(), 7);
+    assert.equal(await page.locator("[data-category-row]").count(), 8);
     await page.locator("[data-category-name='database-quiz']").fill("データベース 後期");
     await page.locator("#saveCategoryNamesButton").click();
     assert.equal(await page.locator("#activeSetName").innerText(), "データベース 後期");
     await page.locator("#toggleCategoryEditorButton").click();
     await page.locator("#toggleDeleteModeButton").click();
-    assert.equal(await page.locator("#categoryDeleteList button").count(), 7);
+    assert.equal(await page.locator("#categoryDeleteList button").count(), 8);
     await page.locator("#selectVisibleButton").click();
     await page.evaluate(() => { window.confirm = () => true; });
     await page.locator("#deleteSelectedButton").click();
     assert.equal(await page.evaluate(() => allQuestions.filter((q) => q.category === "database-quiz").length), 0);
     await page.evaluate(() => restoreDeletedQuestions());
+    assert.equal(await page.evaluate(() => allQuestions.filter((q) => q.category === "physics-quiz3").length), 12);
     await startSet(page, "データベース 後期");
     await page.locator("#archiveActiveSetButton").click();
     assert.equal(await page.locator("#archivedSetList h3").innerText(), "データベース 後期");
@@ -559,7 +563,52 @@ async function run() {
     await page.locator("#archivedSetList .set-card").filter({ has: page.getByRole("heading", { name: "物理の世界と先端技術 講義内課題", exact: true }) })
       .getByRole("button", { name: "戻して始める", exact: true }).click();
     assert.equal(await page.evaluate(() => filtered().length), 12);
+    await page.locator("#changeSetButton").click();
+    await startSet(page, "物理の世界と先端技術 小テスト3回目");
+    assert.equal(await page.evaluate(() => filtered().length), 12);
+    assert.equal(await page.evaluate(() => filtered().every((q) => q.category === "physics-quiz3")), true);
+    await page.setViewportSize({ width: 320, height: 740 });
+    for (let index = 0; index < physicsQuiz3.length; index += 1) {
+      await page.evaluate((value) => { state.index = value; state.revealed = false; render(); }, index);
+      const q = await page.evaluate(() => filtered()[state.index]);
+      if (q.type === "single") assert.equal(await page.locator("#choices select option").count(), 4);
+      await checkCurrentAnswer(page, q);
+      await checkGuideDefault(page, q);
+      assert((await page.locator("#feedback").innerText()).includes(q.slideReference), q.id);
+      if (q.type === "free") {
+        for (const term of q.requiredTerms) assert((await page.locator("#feedback").innerText()).includes(term), q.id);
+        await page.screenshot({ path: path.join(root, `output/physics-quiz3-lecture${q.lecture}-mobile.png`), fullPage: true });
+      }
+    }
+    await page.locator("#filterDetails summary").click();
+    for (const lecture of [7, 8, 9]) {
+      await page.locator("#sourceFilter").selectOption(physicsQuiz3.find((q) => q.lecture === lecture).source);
+      assert.equal(await page.evaluate(() => filtered().length), 4);
+    }
+    await page.locator("#sourceFilter").selectOption("all");
+    await page.locator("#filterDetails summary").click();
+    await checkDetailedGuide(page, "physics-quiz3", "physics-quiz3-08-004");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await checkDetailedGuide(page, "physics-quiz3", "physics-quiz3-09-004");
+    await page.reload();
+    await page.waitForSelector("#prompt");
+    assert.equal(await page.locator("#activeSetName").innerText(), "物理の世界と先端技術 小テスト3回目");
+    await context.setOffline(true);
+    await page.reload();
+    await page.waitForSelector("#prompt");
+    assert.equal(await page.evaluate(() => filtered().length), 12);
+    await checkCurrentAnswer(page, await page.evaluate(() => filtered()[state.index]));
+    await page.locator("#feedback .feedback-guide-toggle").click();
+    assert.equal(await page.locator(".feedback-guide-tabs [role=tab]").count(), 3);
+    await context.setOffline(false);
+    await page.evaluate(() => { window.confirm = () => true; });
+    await page.locator("#archiveActiveSetButton").click();
+    assert(!(await page.locator("#setList h3").allTextContents()).includes("物理の世界と先端技術 小テスト3回目"));
+    await page.locator("#archivedSetList .set-card").filter({ has: page.getByRole("heading", { name: "物理の世界と先端技術 小テスト3回目", exact: true }) })
+      .getByRole("button", { name: "戻して始める", exact: true }).click();
+    assert.equal(await page.evaluate(() => filtered().length), 12);
     await page.locator("#firstSemesterTab").click();
+    assert(!(await page.locator("#setList h3").allTextContents()).includes("物理の世界と先端技術 小テスト3回目"));
     assert(!(await page.locator("#setList h3").allTextContents()).includes("物理の世界と先端技術 講義内課題"));
     for (const name of ["経済学 期末 予想問題", "音声工学 期末 過去問", "人間中心設計 期末 過去問"]) {
       if (!(await page.locator("#setList").isVisible())) await page.locator("#changeSetButton").click();
@@ -614,7 +663,7 @@ async function run() {
     assert.equal(await legacyPage.locator("#prompt").innerText(), "保存していたFD問題文");
     assert.equal(await legacyPage.evaluate(() => state.progress[filtered()[0].id]), "review");
     assert.deepEqual(errors, []);
-    console.log("PASS: 28 database + 205 database-prediction + 8 FD practice + 26 data-mining + 167 data-mining-prediction + 30 compact + 12 physics answers, source progress isolation, FD set migration, guide defaults, all 27 detailed-guide tabs, keyboard navigation, old guide compatibility, numeric-equivalence checks, source references, written-answer reveal, matching, semester isolation, progress, filters, edits, deletion, archive/restore, import, mobile layout and offline guides in all seven sets.");
+    console.log("PASS: 28 database + 205 database-prediction + 8 FD practice + 26 data-mining + 167 data-mining-prediction + 30 compact + 12 physics + 12 physics-quiz3 answers, source progress isolation, FD set migration, guide defaults, all 30 detailed-guide tabs, keyboard navigation, old guide compatibility, numeric-equivalence checks, source references, written-answer reveal, matching, semester isolation, progress, filters, edits, deletion, archive/restore, import, mobile layout and offline guides in all eight sets.");
   } finally {
     if (browser) await browser.close();
     await new Promise((resolve) => server.close(resolve));
