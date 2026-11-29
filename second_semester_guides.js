@@ -330,6 +330,66 @@
   if (window.DATABASE_QUIZ3_QUESTION_DATA) {
     guides["database-quiz3"] = guide("データベース工学 小テスト3の要点", databaseFinalTabs, window.DATABASE_QUIZ3_QUESTION_DATA, [], finalDefaults);
   }
+  if (window.DATA_MINING_FINAL_PREDICTED_QUESTION_DATA) {
+    const tabs = [
+      dm("estimation-logistic", "第8回 推定・ロジスティック回帰", [
+        { lecture: 8, pages: [7, 11, 15, 16, 18, 19, 28, 41, 42, 43, 44, 48, 50, 52, 54, 58, 61, 65, 71, 73, 74, 75] }
+      ], "標本から比率を推定し、次に回帰モデルの当てはめと未知データへの予測を区別します。", [
+        steps("母比率の信頼区間を計算する", [
+          "「欲しい」30人、全体150人なら点推定は30/150＝0.2です。標本の大きさをnとし、標準誤差を√{p̂(1−p̂)/n}で求めます。",
+          "95%なら標準誤差の1.96倍を中心から引き、足します。中心0.2、半幅約0.064で0.136〜0.264です。",
+          "nを増やすと同じ比率なら幅は1/√nに比例して狭くなります。95%は同じ手順で作った区間が真の母比率を含む割合で、今回の母比率が動くという意味ではありません。"
+        ], "n <- c(150, 4500)\np <- 0.2\nhalf <- 1.96 * sqrt(p * (1-p) / n)\nround(cbind(lower=p-half, upper=p+half), 3)"),
+        section("電力需要の予測と過学習", [
+          "単回帰は気温→電力需要を直線で表します。演習のニューラルネットは気温と湿度を入力し、電力需要を予測します。残差は実測値から予測値を引いた値です。",
+          "学習データの図で一致して見えても、未知データで当たるとは限りません。分割して評価するなら、0〜1変換の最小値・最大値も学習側で決めます。"
+        ]),
+        steps("AICと分類のしきい値を使い分ける", [
+          "AIC＝−2ln L＋2K。同じデータで比較できるモデルなら、小さい方を選びます。MASS::stepAIC()で変数を選んでも、テスト精度が改善したかは別に確認します。",
+          "ロジスティック回帰ではまず線形のスコアzを作り、p＝1/(1＋exp(−z))で確率に直します。0.5などのしきい値でラベルを決めます。",
+          "Rではglm(..., family=binomial())で学習し、predict(..., type='response')で確率を取り出します。newdataを与えなければ学習データに対する予測です。"
+        ], "model <- glm(default ~ ., data=ISLR::Default, family=binomial())\nselected <- MASS::stepAIC(model, trace=FALSE)\nAIC(model, selected)\nround(predict(model, type='response')[c(200, 1000)], 6)")
+      ], "比率の分母、信頼区間の係数、分類のしきい値は、それぞれ問題文の指定に戻って確認します。"),
+      dm("association-rules", "第9回 相関ルール", [
+        { lecture: 9, pages: [5, 8, 9, 11, 13, 14, 15, 19, 21, 23, 25, 27, 28, 29, 30, 33, 36, 41, 43, 44, 45, 46, 47, 48] }
+      ], "全取引、前件を含む取引、後件を含む取引、前件と後件の両方を含む取引を別々に数えます。", [
+        section("グラフと尺度", [
+          "棒グラフの縦軸を途中から始めると、長さの差が強調されます。エラーバーは標準偏差、標準誤差、信頼区間のどれかを図の定義で確認します。",
+          "名義・順序・間隔・比例の順に、分類、順序、差、比が読み取れるかを確認します。摂氏温度は間隔尺度です。"
+        ]),
+        steps("3指標を同じ取引表から求める", [
+          "全14件、Aが8件、Bが6件、両方が6件とします。支持度は6/14、確信度は6/8です。",
+          "リフトは確信度をBの支持度6/14で割って1.75。Bが複数商品の集合なら、全商品を含む取引だけを数えます。",
+          "リフトが高くても、支持件数が1件なら追加のデータで確かめます。相関ルールだけでは因果関係は分かりません。"
+        ], "n <- 14; a <- 8; b <- 6; both <- 6\nconfidence <- both / a\nc(support=both/n, confidence=confidence, lift=confidence/(b/n))"),
+        steps("頻出集合からルールを絞る", [
+          "アプリオリは、支持度が下限未満の集合を含む候補を探索から外します。アイテムを足しても支持度は増えないためです。",
+          "頻出集合を前件と後件に分け、確信度の下限で絞ります。向きを逆にすると確信度は変わり得ます。",
+          "Groceriesでは最小支持度の調整とリフト順表示を練習します。寿司データの0は『好きではない』と無回答の両方を含み、図には抽出したSushiRulesを渡します。"
+        ], "library(arules)\ndata(Groceries)\nrules <- apriori(Groceries, parameter=list(support=0.01, confidence=0.5))\nlength(rules)\ninspect(head(sort(rules, by='lift'), 8))")
+      ], "支持度は全体、確信度は前件、リフトは後件の基準率で補正、と分母で区別します。"),
+      dm("decision-forest", "第10回 決定木・集団学習", [
+        { lecture: 10, pages: [6, 8, 14, 17, 21, 24, 25, 30, 33, 34, 37, 38, 39, 41, 45, 50, 56, 61, 66, 69, 71, 73, 74, 75, 76] }
+      ], "決定木の分類を手でたどり、分割の良さや枝刈りの意味を計算から確かめます。", [
+        section("対数グラフと平均の推定", [
+          "y＝2^xは縦軸だけ対数にするとlog(y)＝x log(2)なので直線になります。",
+          "母分散を標本から推定する不偏分散は偏差平方和をn−1で割ります。母標準偏差σが既知なら、母平均の95%信頼区間は標本平均±1.96×σ/√nです。"
+        ]),
+        steps("CARTの分割と枝刈り", [
+          "根から図の分岐条件を順に読み、葉にある予測を答えます。経路にない属性は使いません。",
+          "Aが6件、Bが4件の親のジニ不純度は1−(0.6²＋0.4²)＝0.48。分割後は各子の不純度に件数比を掛けて足し、親との差を比べます。",
+          "GlassとWiFiではrpart()で分類木を作り、plotcp()で枝刈り候補を調べます。cpの値を他のデータの最適値として使い回しません。"
+        ]),
+        steps("同じ分割で分類精度を比較する", [
+          "ワインのV1〜V13が入力、yが正解です。yをfactorにしてランダムフォレストの分類を指定します。",
+          "ランダムフォレストは復元抽出した標本ごとに木を作り、各分岐では説明変数の候補をランダムに絞ります。分類は多数決、回帰は平均です。",
+          "同じ試行では、同じ学習用・テスト用データで決定木と森を比べます。正解率はテストの正解件数÷テスト件数です。分割を変えた試行では平均と標準偏差も確認します。"
+        ], "set.seed(1)\nix <- sample(seq_len(nrow(wine)), 50)\ntrain <- wine[-ix, ]; test <- wine[ix, ]\nfit <- randomForest::randomForest(y ~ ., data=transform(train, y=factor(y)), ntree=25)\nmean(predict(fit, test) == test$y)")
+      ], "ジニ不純度はクラスの混ざり具合です。分割の子ごとの件数比と、精度評価のテスト件数を取り違えないようにします。")
+    ];
+    guides["data-mining-final-prediction"] = guide("データマイニング 期末の要点", tabs, window.DATA_MINING_FINAL_PREDICTED_QUESTION_DATA, [],
+      { 8: "estimation-logistic", 9: "association-rules", 10: "decision-forest" });
+  }
   guides["database-fd-practice"] = {
     ...guides["database-prediction"],
     questionTabIds: Object.fromEntries((window.DATABASE_FD_PRACTICE_QUESTION_DATA || []).map((q) => [q.id, "dependencies"]))

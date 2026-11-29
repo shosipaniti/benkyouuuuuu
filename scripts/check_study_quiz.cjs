@@ -123,23 +123,32 @@ function innerWidthLabel(viewport) {
   return viewport.width < 600 ? "mobile" : "desktop";
 }
 
-async function checkDatabaseFinalSets(page, context) {
+const databaseFinalSets = [
+  ["データベース 期末 予想問題", "database-final-prediction", "DATABASE_FINAL_PREDICTED_QUESTION_DATA", 43, 2],
+  ["データベース 小テスト3", "database-quiz3", "DATABASE_QUIZ3_QUESTION_DATA", 12, 2]
+];
+const miningFinalSets = [
+  ["データマイニング 期末 予想問題", "data-mining-final-prediction", "DATA_MINING_FINAL_PREDICTED_QUESTION_DATA", 45, 1]
+];
+
+async function checkOrderedSets(page, context, sets) {
   if (await page.locator("#secondSemesterTab").getAttribute("aria-selected") !== "true") {
     await page.locator("#secondSemesterTab").click();
   }
   await page.setViewportSize({ width: 320, height: 740 });
-  const sets = [
-    ["データベース 期末 予想問題", "database-final-prediction", "DATABASE_FINAL_PREDICTED_QUESTION_DATA", 43],
-    ["データベース 小テスト3", "database-quiz3", "DATABASE_QUIZ3_QUESTION_DATA", 12]
-  ];
   assert.deepEqual(await page.evaluate(() => validationIssues), []);
-  for (const [label, category, dataKey, length] of sets) {
+  for (const [label, category, dataKey, length, imageCount] of sets) {
     if (!(await page.locator("#setList").isVisible())) await page.locator("#changeSetButton").click();
     await startSet(page, label);
     const expectedIds = await page.evaluate((key) => window[key].map((q) => q.id), dataKey);
     assert.equal(expectedIds.length, length);
     assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.id)), expectedIds);
     assert.equal(await page.evaluate(() => filtered().every((q) => q.category === state.activeSet)), true);
+    if (category === "data-mining-final-prediction") {
+      assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.lecture)), [
+        ...Array(14).fill(8), ...Array(15).fill(9), ...Array(16).fill(10)
+      ]);
+    }
     for (const id of expectedIds) {
       const q = await page.evaluate((questionId) => {
         state.index = filtered().findIndex((item) => item.id === questionId);
@@ -149,7 +158,10 @@ async function checkDatabaseFinalSets(page, context) {
       }, id);
       assert.equal(await page.evaluate((questionId) => state.progress[questionId], id), undefined, id);
       await page.waitForFunction(() => [...document.querySelectorAll("#images img")].every((img) => img.complete && img.naturalWidth > 0));
-      await checkCurrentAnswer(page, q);
+      const attempt = q.category === "data-mining-final-prediction" && q.topic === "母比率の点推定"
+        ? { ...q, answer: "0.2" }
+        : q;
+      await checkCurrentAnswer(page, attempt);
       await checkGuideDefault(page, q);
       assert((await page.locator("#feedback").innerText()).includes(q.slideReference), id);
     }
@@ -161,12 +173,15 @@ async function checkDatabaseFinalSets(page, context) {
     await page.waitForSelector("#prompt");
     assert.equal(await page.locator("#activeSetName").innerText(), label);
     assert.equal(await page.evaluate(() => filtered().length), length);
-    await page.evaluate(() => {
-      state.index = filtered().findIndex((q) => q.images.length === 2);
+    await page.evaluate((count) => {
+      state.index = filtered().findIndex((q) => q.images.length === count);
       render();
-    });
-    assert.equal(await page.locator("#images img").count(), 2);
+    }, imageCount);
+    assert.equal(await page.locator("#images img").count(), imageCount);
     await page.waitForFunction(() => [...document.querySelectorAll("#images img")].every((img) => img.complete && img.naturalWidth > 0));
+    if (category === "data-mining-final-prediction") {
+      await page.locator("#images").screenshot({ path: path.join(root, "output/data-mining-final-tree-mobile.png") });
+    }
     await context.setOffline(false);
   }
 }
@@ -244,11 +259,17 @@ async function run() {
     await page.goto(url);
     await page.waitForSelector("#setList .set-card");
     assert.equal(await page.locator("#secondSemesterTab").getAttribute("aria-selected"), "true");
-    assert.deepEqual(await page.locator("#setList h3").allTextContents(), ["データベース 小テスト", "データベース 予想問題", "データベース 期末 予想問題", "データベース 小テスト3", "FD・正規化 練習", "データマイニング 小テスト", "データマイニング 要点30問", "データマイニング 予想問題", "物理の世界と先端技術 講義内課題", "物理の世界と先端技術 小テスト3回目"]);
+    assert.deepEqual(await page.locator("#setList h3").allTextContents(), ["データベース 小テスト", "データベース 予想問題", "データベース 期末 予想問題", "データベース 小テスト3", "FD・正規化 練習", "データマイニング 小テスト", "データマイニング 要点30問", "データマイニング 予想問題", "データマイニング 期末 予想問題", "物理の世界と先端技術 講義内課題", "物理の世界と先端技術 小テスト3回目"]);
     if (process.argv.includes("--database-final")) {
-      await checkDatabaseFinalSets(page, context);
+      await checkOrderedSets(page, context, databaseFinalSets);
       assert.deepEqual(errors, []);
       console.log("PASS: database final and quiz 3 order, all 55 answers and references, mobile guides, independent progress, offline reload");
+      return;
+    }
+    if (process.argv.includes("--mining-final")) {
+      await checkOrderedSets(page, context, miningFinalSets);
+      assert.deepEqual(errors, []);
+      console.log("PASS: 45 mining final questions in lecture order, scores, references, mobile guides, offline figure");
       return;
     }
     await startSet(page, "データベース 小テスト");
@@ -291,13 +312,13 @@ async function run() {
 
     await page.locator("#listMode").click();
     await page.locator("#toggleCategoryEditorButton").click();
-    assert.equal(await page.locator("[data-category-row]").count(), 10);
+    assert.equal(await page.locator("[data-category-row]").count(), 11);
     await page.locator("[data-category-name='database-quiz']").fill("データベース 後期");
     await page.locator("#saveCategoryNamesButton").click();
     assert.equal(await page.locator("#activeSetName").innerText(), "データベース 後期");
     await page.locator("#toggleCategoryEditorButton").click();
     await page.locator("#toggleDeleteModeButton").click();
-    assert.equal(await page.locator("#categoryDeleteList button").count(), 10);
+    assert.equal(await page.locator("#categoryDeleteList button").count(), 11);
     await page.locator("#selectVisibleButton").click();
     await page.evaluate(() => { window.confirm = () => true; });
     await page.locator("#deleteSelectedButton").click();
@@ -717,9 +738,9 @@ async function run() {
     assert.equal(await legacyPage.evaluate(() => filtered().length), 8);
     assert.equal(await legacyPage.locator("#prompt").innerText(), "保存していたFD問題文");
     assert.equal(await legacyPage.evaluate(() => state.progress[filtered()[0].id]), "review");
-    await checkDatabaseFinalSets(page, context);
+    await checkOrderedSets(page, context, [...databaseFinalSets, ...miningFinalSets]);
     assert.deepEqual(errors, []);
-    console.log("PASS: 10 second-semester sets, including 43 database final and 12 quiz 3 answers, ordered sets, progress isolation, guide defaults, keyboard navigation, source references, written-answer reveal, matching, semester isolation, filters, edits, deletion, archive/restore, import, mobile layout and offline reloads.");
+    console.log("PASS: 11 second-semester sets, including 45 mining final, 43 database final and 12 quiz 3 answers, ordered sets, progress isolation, guide defaults, keyboard navigation, source references, written-answer reveal, matching, semester isolation, filters, edits, deletion, archive/restore, import, mobile layout and offline reloads.");
   } finally {
     if (browser) await browser.close();
     await new Promise((resolve) => server.close(resolve));
