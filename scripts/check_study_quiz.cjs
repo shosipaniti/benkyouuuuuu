@@ -128,7 +128,8 @@ const databaseFinalSets = [
   ["データベース 小テスト3", "database-quiz3", "DATABASE_QUIZ3_QUESTION_DATA", 12, 2]
 ];
 const miningFinalSets = [
-  ["データマイニング 期末 予想問題", "data-mining-final-prediction", "DATA_MINING_FINAL_PREDICTED_QUESTION_DATA", 45, 1]
+  ["データマイニング 期末 予想問題", "data-mining-final-prediction", "DATA_MINING_FINAL_PREDICTED_QUESTION_DATA", 47, 1],
+  ["データマイニング 小テスト3", "data-mining-quiz3", "DATA_MINING_QUIZ3_QUESTION_DATA", 19, 0]
 ];
 
 async function checkOrderedSets(page, context, sets) {
@@ -146,8 +147,12 @@ async function checkOrderedSets(page, context, sets) {
     assert.equal(await page.evaluate(() => filtered().every((q) => q.category === state.activeSet)), true);
     if (category === "data-mining-final-prediction") {
       assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.lecture)), [
-        ...Array(14).fill(8), ...Array(15).fill(9), ...Array(16).fill(10)
+        ...Array(16).fill(8), ...Array(15).fill(9), ...Array(16).fill(10)
       ]);
+      assert.deepEqual(await page.evaluate(() => filtered().filter((q) => q.lecture === 8).map((q) => q.number)), Array.from({ length: 16 }, (_, i) => i + 1));
+    } else if (category === "data-mining-quiz3") {
+      assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.number)), Array.from({ length: 19 }, (_, i) => i + 1));
+      assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.choices.indexOf(q.answer) + 1)), [3, 6, 2, 5, 1, 6, 7, 5, 3, 2, 4, 4, 3, 3, 4, 5, 2, 2, 6]);
     }
     for (const id of expectedIds) {
       const q = await page.evaluate((questionId) => {
@@ -173,12 +178,14 @@ async function checkOrderedSets(page, context, sets) {
     await page.waitForSelector("#prompt");
     assert.equal(await page.locator("#activeSetName").innerText(), label);
     assert.equal(await page.evaluate(() => filtered().length), length);
-    await page.evaluate((count) => {
-      state.index = filtered().findIndex((q) => q.images.length === count);
-      render();
-    }, imageCount);
-    assert.equal(await page.locator("#images img").count(), imageCount);
-    await page.waitForFunction(() => [...document.querySelectorAll("#images img")].every((img) => img.complete && img.naturalWidth > 0));
+    if (imageCount) {
+      await page.evaluate((count) => {
+        state.index = filtered().findIndex((q) => q.images.length === count);
+        render();
+      }, imageCount);
+      assert.equal(await page.locator("#images img").count(), imageCount);
+      await page.waitForFunction(() => [...document.querySelectorAll("#images img")].every((img) => img.complete && img.naturalWidth > 0));
+    }
     if (category === "data-mining-final-prediction") {
       await page.locator("#images").screenshot({ path: path.join(root, "output/data-mining-final-tree-mobile.png") });
     }
@@ -259,7 +266,7 @@ async function run() {
     await page.goto(url);
     await page.waitForSelector("#setList .set-card");
     assert.equal(await page.locator("#secondSemesterTab").getAttribute("aria-selected"), "true");
-    assert.deepEqual(await page.locator("#setList h3").allTextContents(), ["データベース 小テスト", "データベース 予想問題", "データベース 期末 予想問題", "データベース 小テスト3", "FD・正規化 練習", "データマイニング 小テスト", "データマイニング 要点30問", "データマイニング 予想問題", "データマイニング 期末 予想問題", "物理の世界と先端技術 講義内課題", "物理の世界と先端技術 小テスト3回目"]);
+    assert.deepEqual(await page.locator("#setList h3").allTextContents(), ["データベース 小テスト", "データベース 予想問題", "データベース 期末 予想問題", "データベース 小テスト3", "FD・正規化 練習", "データマイニング 小テスト", "データマイニング 小テスト3", "データマイニング 要点30問", "データマイニング 予想問題", "データマイニング 期末 予想問題", "物理の世界と先端技術 講義内課題", "物理の世界と先端技術 小テスト3回目"]);
     if (process.argv.includes("--database-final")) {
       await checkOrderedSets(page, context, databaseFinalSets);
       assert.deepEqual(errors, []);
@@ -269,7 +276,7 @@ async function run() {
     if (process.argv.includes("--mining-final")) {
       await checkOrderedSets(page, context, miningFinalSets);
       assert.deepEqual(errors, []);
-      console.log("PASS: 45 mining final questions in lecture order, scores, references, mobile guides, offline figure");
+      console.log("PASS: 47 mining final questions and 19 quiz 3 questions in order, scores, references, mobile guides, offline reloads");
       return;
     }
     await startSet(page, "データベース 小テスト");
@@ -312,13 +319,13 @@ async function run() {
 
     await page.locator("#listMode").click();
     await page.locator("#toggleCategoryEditorButton").click();
-    assert.equal(await page.locator("[data-category-row]").count(), 11);
+    assert.equal(await page.locator("[data-category-row]").count(), 12);
     await page.locator("[data-category-name='database-quiz']").fill("データベース 後期");
     await page.locator("#saveCategoryNamesButton").click();
     assert.equal(await page.locator("#activeSetName").innerText(), "データベース 後期");
     await page.locator("#toggleCategoryEditorButton").click();
     await page.locator("#toggleDeleteModeButton").click();
-    assert.equal(await page.locator("#categoryDeleteList button").count(), 11);
+    assert.equal(await page.locator("#categoryDeleteList button").count(), 12);
     await page.locator("#selectVisibleButton").click();
     await page.evaluate(() => { window.confirm = () => true; });
     await page.locator("#deleteSelectedButton").click();
@@ -740,7 +747,7 @@ async function run() {
     assert.equal(await legacyPage.evaluate(() => state.progress[filtered()[0].id]), "review");
     await checkOrderedSets(page, context, [...databaseFinalSets, ...miningFinalSets]);
     assert.deepEqual(errors, []);
-    console.log("PASS: 11 second-semester sets, including 45 mining final, 43 database final and 12 quiz 3 answers, ordered sets, progress isolation, guide defaults, keyboard navigation, source references, written-answer reveal, matching, semester isolation, filters, edits, deletion, archive/restore, import, mobile layout and offline reloads.");
+    console.log("PASS: 12 second-semester sets, including 47 mining final, 19 mining quiz 3, 43 database final and 12 database quiz 3 answers, ordered sets, progress isolation, guide defaults, keyboard navigation, source references, written-answer reveal, matching, semester isolation, filters, edits, deletion, archive/restore, import, mobile layout and offline reloads.");
   } finally {
     if (browser) await browser.close();
     await new Promise((resolve) => server.close(resolve));

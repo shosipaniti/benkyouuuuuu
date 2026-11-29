@@ -64,6 +64,23 @@
     "model <- glm(default ~ ., data=Default, family=binomial())\nselected <- MASS::stepAIC(model)\nAIC(model, selected)\n\nincomeが外れ、studentとbalanceが残る。同じデータのAICを比較する。",
     "このデータではAIC()の値は約1579.55から1577.68へ下がります。AICが下がったことは、テストデータでの正解率が必ず上がることを意味しません。", exercise(8, [56, 58, 74, 75], "7", "6-2"));
 
+  // Add review questions within the lecture without renumbering the saved progress IDs.
+  function placeAfter(anchorId) {
+    const question = questions.pop();
+    questions.splice(questions.findIndex((q) => q.id === anchorId) + 1, 0, question);
+    questions.filter((q) => q.lecture === question.lecture).forEach((q, i) => { q.number = i + 1; });
+  }
+  select(8, "当てはまりの改善とAICの比較", [52, 53, 54], "同じデータに当てはめたモデルAは最大対数尤度が−50、自由パラメータ数が3。モデルBは最大対数尤度が−48、自由パラメータ数が6。AICで選ぶモデルと両者のAICの組はどれか。",
+    "Aを選ぶ（A：106、B：108）", ["Bを選ぶ（A：106、B：108）", "Bを選ぶ（A：100、B：96）", "Aを選ぶ（A：94、B：84）"],
+    "AのAICは−2×(−50)＋2×3＝106、Bは−2×(−48)＋2×6＝108です。Bは当てはまりの項が4小さい一方で、ペナルティが6大きく、合計ではAの方が小さくなります。",
+    { slideReference: `${references(8, [52, 53, 54])} ／ DM小テスト3 問3(2)〜(5)の応用` });
+  placeAfter("data-mining-final-8-10");
+  select(8, "予測確率と分類結果の区別", [61, 63, 64, 65], "p＝1/(1＋exp(−z))とする。ある観測でzが有限かつ負で、しきい値は0.5（pが0.5以上ならクラス1）。pの範囲と予測クラスの組を選びなさい。",
+    "0＜p＜0.5、クラス0", ["p＝0、クラス0", "0.5＜p＜1、クラス1", "−1＜p＜0、クラス0"],
+    "zが負ならexp(−z)＞1なので、分母は2より大きく、確率pは正で0.5未満です。クラスは0ですが、pそのものは0ではありません。",
+    { slideReference: `${references(8, [61, 63, 64, 65])} ／ DM小テスト3 問1(8)〜(9)の応用` });
+  placeAfter("data-mining-final-8-12");
+
   select(9, "棒グラフの表示範囲", [5, 6, 7, 27], "値39と20を比較する棒グラフで縦軸の下限を0から20に変えた。読み取りに関する説明として適切なものはどれか。",
     "値の差19は同じだが、棒の見た目では差が大きく感じられやすい", ["値39は19に修正された", "両者の差が20倍になった", "縦軸の下限を上げると観測値が増える"],
     "表示範囲だけが変わっています。棒の長さで量を比較する場合は、0を基準にした方が見た目の比を読み違えにくくなります。", exercise(9, [5, 6, 7, 27], "1", "1"));

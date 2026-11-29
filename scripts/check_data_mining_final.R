@@ -5,7 +5,8 @@ if (length(args) != 2L) {
 sources <- normalizePath(args[1], mustWork=TRUE)
 reader <- paste(
   "global.window = {}; require('./data_mining_final_questions.js');",
-  "process.stdout.write(JSON.stringify(window.DATA_MINING_FINAL_PREDICTED_QUESTION_DATA));"
+  "require('./data_mining_quiz3_questions.js');",
+  "process.stdout.write(JSON.stringify([...window.DATA_MINING_FINAL_PREDICTED_QUESTION_DATA, ...window.DATA_MINING_QUIZ3_QUESTION_DATA]));"
 )
 questions <- jsonlite::fromJSON(paste(system2(args[2], c("-e", shQuote(reader)), stdout=TRUE), collapse="\n"))
 answers <- setNames(questions$answer, questions$topic)
@@ -20,18 +21,26 @@ observed <- c(30, 900) / c(150, 4500)
 margin <- 1.96 * sqrt(observed * (1 - observed) / c(150, 4500))
 check("母比率の点推定", fixed(observed[1], 3))
 check("母比率の95%信頼区間", paste(fixed(observed[1] + c(-1, 1) * margin[1], 3), collapse="〜"))
+view_rate <- 4 / 20
+view_interval <- view_rate + c(-1, 1) * 1.96 * sqrt(view_rate * (1 - view_rate) / 20)
+check("視聴率の点推定", paste0(100 * view_rate, "%"))
+check("視聴率の95%信頼区間を計算", paste(fixed(view_interval[1], 5), "＜ p ＜", fixed(view_interval[2], 4)))
 stopifnot(isTRUE(all.equal(margin[2] / margin[1], 1 / sqrt(30))))
 electrical <- na.omit(datafile("non_linear.csv"))
 coef_power <- coef(lm(electrical[, 5] ~ electrical[, 3]))
 check("電力需要の線形回帰", paste0("電力需要 ≈ ", fixed(coef_power[1], 2), "＋", fixed(coef_power[2], 2), "×気温"))
 check("回帰式への代入と残差", fixed(90000 - sum(c(0,3,29.8,75,1,1) * c(53.31,-1006.92,2988.12,142,-11015.32,3043.63)), 2))
 check("AICの計算", as.character(-2 * -40 + 2 * 5))
+models_aic <- -2 * c(-50,-48) + 2 * c(3,6)
+check("当てはまりの改善とAICの比較", sprintf("%sを選ぶ（A：%d、B：%d）", c("A", "B")[which.min(models_aic)], models_aic[1], models_aic[2]))
 cars <- lm(mpg ~ ., data=mtcars)
 selected_cars <- MASS::stepAIC(cars, trace=FALSE)
 check("AICによる燃費モデルの変数選択", paste(attr(terms(selected_cars), "term.labels"), collapse="・"))
 stopifnot(identical(unname(round(AIC(cars, selected_cars)$AIC, 2)), c(163.71, 154.12)))
 prob <- plogis(0.8 * 3 - 1.2 * 1 - 0.2)
 check("ロジスティック関数の判定", paste0("p≈", fixed(prob, 3), "、クラス", as.integer(prob >= 0.5)))
+stopifnot(all(plogis(c(-10, -1, -0.1)) > 0 & plogis(c(-10, -1, -0.1)) < 0.5))
+check("予測確率と分類結果の区別", "0＜p＜0.5、クラス0")
 default <- glm(default ~ ., data=ISLR::Default, family=binomial())
 cases <- seq(200,1000,200)
 prob <- predict(default, type="response")[cases]

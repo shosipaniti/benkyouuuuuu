@@ -1123,6 +1123,7 @@
     <script src="database_prediction_questions.js"></script>
     <script src="database_final_questions.js"></script>
     <script src="data_mining_questions.js"></script>
+    <script src="data_mining_quiz3_questions.js"></script>
     <script src="data_mining_prediction_questions.js"></script>
     <script src="data_mining_final_questions.js"></script>
     <script src="data_mining_compact_questions.js"></script>
@@ -1155,12 +1156,13 @@
       defaultCategoryLabels["database-quiz3"] = "データベース 小テスト3";
       defaultCategoryLabels["database-fd-practice"] = "FD・正規化 練習";
       defaultCategoryLabels["data-mining-quiz"] = "データマイニング 小テスト";
+      defaultCategoryLabels["data-mining-quiz3"] = "データマイニング 小テスト3";
       defaultCategoryLabels["data-mining-prediction"] = "データマイニング 予想問題";
       defaultCategoryLabels["data-mining-final-prediction"] = "データマイニング 期末 予想問題";
       defaultCategoryLabels["data-mining-compact"] = "データマイニング 要点30問";
       defaultCategoryLabels["physics-advanced"] = "物理の世界と先端技術 講義内課題";
       defaultCategoryLabels["physics-quiz3"] = "物理の世界と先端技術 小テスト3回目";
-      const secondSemesterCategories = ["database-quiz", "database-prediction", "database-final-prediction", "database-quiz3", "database-fd-practice", "data-mining-quiz", "data-mining-compact", "data-mining-prediction", "data-mining-final-prediction", "physics-advanced", "physics-quiz3"];
+      const secondSemesterCategories = ["database-quiz", "database-prediction", "database-final-prediction", "database-quiz3", "database-fd-practice", "data-mining-quiz", "data-mining-quiz3", "data-mining-compact", "data-mining-prediction", "data-mining-final-prediction", "physics-advanced", "physics-quiz3"];
       defaultCategoryOrder.unshift(...secondSemesterCategories);
       const defaultCategorySemesters = Object.fromEntries(defaultCategoryOrder.map((category) => [category, secondSemesterCategories.includes(category) ? "second" : "first"]));
       let categoryLabels = loadCategoryLabels();
@@ -1176,6 +1178,7 @@
       const databaseQuiz3Questions = normalize(window.DATABASE_QUIZ3_QUESTION_DATA || [], "database-quiz3");
       const databaseFdPracticeQuestions = normalize(window.DATABASE_FD_PRACTICE_QUESTION_DATA || [], "database-fd-practice");
       const dataMiningQuestions = normalize(window.DATA_MINING_QUESTION_DATA || [], "data-mining-quiz");
+      const dataMiningQuiz3Questions = normalize(window.DATA_MINING_QUIZ3_QUESTION_DATA || [], "data-mining-quiz3");
       const dataMiningPredictedQuestions = normalize(window.DATA_MINING_PREDICTED_QUESTION_DATA || [], "data-mining-prediction");
       const dataMiningFinalPredictedQuestions = normalize(window.DATA_MINING_FINAL_PREDICTED_QUESTION_DATA || [], "data-mining-final-prediction");
       const dataMiningCompactQuestions = normalize(window.DATA_MINING_COMPACT_QUESTION_DATA || [], "data-mining-compact");
@@ -1184,7 +1187,7 @@
       let importedQuestions = loadImportedQuestions();
       let questionEdits = loadQuestionEdits();
       let deletedQuestionIds = new Set(loadDeletedQuestionIds());
-      const builtInQuestions = [...quizQuestions, ...predictedQuestions, ...extraQuestions, ...databaseQuestions, ...databasePredictedQuestions, ...databaseFinalPredictedQuestions, ...databaseQuiz3Questions, ...databaseFdPracticeQuestions, ...dataMiningQuestions, ...dataMiningPredictedQuestions, ...dataMiningFinalPredictedQuestions, ...dataMiningCompactQuestions, ...physicsQuestions, ...physicsQuiz3Questions];
+      const builtInQuestions = [...quizQuestions, ...predictedQuestions, ...extraQuestions, ...databaseQuestions, ...databasePredictedQuestions, ...databaseFinalPredictedQuestions, ...databaseQuiz3Questions, ...databaseFdPracticeQuestions, ...dataMiningQuestions, ...dataMiningQuiz3Questions, ...dataMiningPredictedQuestions, ...dataMiningFinalPredictedQuestions, ...dataMiningCompactQuestions, ...physicsQuestions, ...physicsQuiz3Questions];
       let allQuestions = visibleQuestions(applyQuestionEdits([...builtInQuestions, ...importedQuestions]));
       let validationIssues = validate(allQuestions);
       let semesterActiveSets = loadSemesterActiveSets();

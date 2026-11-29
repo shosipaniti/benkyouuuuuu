@@ -389,6 +389,11 @@
     ];
     guides["data-mining-final-prediction"] = guide("データマイニング 期末の要点", tabs, window.DATA_MINING_FINAL_PREDICTED_QUESTION_DATA, [],
       { 8: "estimation-logistic", 9: "association-rules", 10: "decision-forest" });
+    if (window.DATA_MINING_QUIZ3_QUESTION_DATA) {
+      const quizTabs = [tabs[0], ...["clustering", "pca", "cross"].map((id) => miningTabs.find((tab) => tab.id === id))];
+      guides["data-mining-quiz3"] = guide("データマイニング 小テスト3の要点", quizTabs, window.DATA_MINING_QUIZ3_QUESTION_DATA, [],
+        { 3: "clustering", 4: "pca", 5: "cross", 8: "estimation-logistic" });
+    }
   }
   guides["database-fd-practice"] = {
     ...guides["database-prediction"],
