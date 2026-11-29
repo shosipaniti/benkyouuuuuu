@@ -303,6 +303,33 @@
     ], { 1: "statistics", 2: "charts", 3: "clustering", 4: "pca", 5: "charts" })
   };
   const guides = window.SECOND_SEMESTER_STUDY_GUIDES;
+  const databaseFinalTabs = [
+    db("normalization", "第8回 正規化", [{ lecture: 8, pages: [19, 20, 21, 28, 33, 39, 42, 46, 50, 54, 63, 64, 65] }],
+      "まず一行が何を表すかを決め、候補キーと関数従属性を書き出します。第1正規形、第2正規形、第3正規形の順に確認します。", [
+        section("関数従属性は反例で確かめる", ["X → Y は、Xが同じ2行でYも同じという意味です。Xの値をそろえ、Yが異なる組を一つでも見つけたら、そのFDは成り立ちません。", "表に反例がないことは、将来追加されるデータでも成立する根拠にはなりません。設計では業務上のルールを確認します。"]),
+        steps("受注明細を分ける", ["明細1行の識別に受注IDと行番号が必要なら、両方で複合キーを作ります。セルにリストや入れ子があれば、まず個別の行に展開します。", "受注日が受注IDだけで決まるなら部分従属です。受注日を受注表に移し、明細には受注IDを外部キーとして残します。", "商品ID → 商品名が残るなら、明細キーから商品名への推移従属です。商品名は商品表へ移し、明細に商品IDを残します。"]),
+        section("分解後の確認", ["共通属性が片方の表のキーなら、二分解後の自然結合で余分な行を作らずに元の関係を復元できます。", "BCNFでは非自明なFDの左辺がすべてスーパーキーです。第3正規形では、右辺が候補キーに含まれる属性の場合は例外が認められます。"])
+      ], "部分従属は『キーの一部だけで決まる』、推移従属は『キーから別の非キー属性を経由して決まる』で見分けます。"),
+    db("views", "第9回 ビュー・SQL", [{ lecture: 9, pages: [17, 18, 19, 20, 26, 27, 28, 29, 31, 34, 44, 45, 59, 66, 67] }],
+      "ビューはSELECTに名前を付けたものです。元表の構造と、利用者に見せる列や行を分けて扱えます。", [
+        steps("結合ビューを作り、再利用する", ["FROMとJOINで表を指定し、ONで行同士を対応させます。演習データでは社員と売場をmanager_idで対応させます。", "SELECTで公開する列を指定します。e.nameとd.nameは、別名を付けて社員名と売場名を区別します。", "ビューをFROMに書き、WHEREで利用目的に応じて絞ります。条件を両方満たすならAND、どちらかでよいならORです。"], "CREATE VIEW department_employees AS\nSELECT d.name AS department_name, e.name AS employee_name, e.salary\nFROM employees e JOIN departments d ON e.manager_id = d.manager_id;\n\nSELECT employee_name, salary FROM department_employees\nWHERE department_name = '家具' AND employee_name LIKE '山%';"),
+        section("集約の前に条件を確認する", ["WHEREで残る行を挙げてから、COUNT(*)なら行数、MAX(id)なら最大の学番を求めます。COUNT(列)はその列のNULLを数えません。", "射影は列の取り出し、選択は行の絞り込みです。純粋な関係代数の射影のように重複を除きたければSELECT DISTINCTを使います。"]),
+        section("3層と変更への強さ", ["上から外部・概念・内部スキーマです。利用者からの見え方、DB全体の論理構造、物理的な格納方法に対応します。", "SQLiteでは、INSTEAD OFトリガのないビューは更新できません。.tablesには表とビューが並び、.schemaで定義を確認できます。"])
+      ], "SELECTは表示する列、ONは結び付ける条件、WHEREは残す行の条件です。まずこの三つを書き分けます。"),
+    db("design-final", "第10回 設計演習", [{ lecture: 10, pages: [20, 24, 31, 38, 42, 43, 46, 55, 56, 68, 69, 70, 71, 72, 73, 74, 75] }],
+      "要件からエンティティと関係を決め、ER図を表・主キー・外部キーに落とし込みます。設計案の違いは運用条件に戻って判断します。", [
+        steps("音楽教室を設計する", ["教室や講座など、自分の属性を持ち繰り返し参照するものをエンティティの候補にします。", "生徒と講座は多対多なら登録表で結びます。講座共通の設定と、日時や教室など開催回ごとに変わり得る情報を分けます。", "同じ人が講師にも生徒にもなるなら、人の共通情報と役割ごとの情報を分けます。外部キーには、人名や教室名でなく一意のIDを使います。"]),
+        steps("未確定の行を残す", ["任意の担当関係は、外部キーのNULLを許す設計で表せる場合があります。未確定の行はIS NULLで拾い、= NULLとは書きません。", "担当者名を表示しながら未確定の開催回も残すには、開催回を左側にしてLEFT JOINを使います。複数の連絡先を持つ要件なら、連絡先を人とは別の表にします。"], "SELECT s.id, t.name FROM sessions s\nLEFT JOIN teachers t ON s.teacher_id = t.id;"),
+        section("設計案を比べる", ["教室が講座全体で固定なら講座に、各回で変わるなら開催回に置きます。『何に対して値が一つに決まるか』を確かめます。", "SQLite CLIでCSVを既存表へ入れる前に、列順とヘッダの有無を確認します。"])
+      ], "解答では、主キーと外部キーに加えて『1行が何を表すか』と『その設計になる要件』まで説明します。")
+  ];
+  const finalDefaults = { 8: "normalization", 9: "views", 10: "design-final" };
+  if (window.DATABASE_FINAL_PREDICTED_QUESTION_DATA) {
+    guides["database-final-prediction"] = guide("データベース工学 期末の要点", databaseFinalTabs, window.DATABASE_FINAL_PREDICTED_QUESTION_DATA, [], finalDefaults);
+  }
+  if (window.DATABASE_QUIZ3_QUESTION_DATA) {
+    guides["database-quiz3"] = guide("データベース工学 小テスト3の要点", databaseFinalTabs, window.DATABASE_QUIZ3_QUESTION_DATA, [], finalDefaults);
+  }
   guides["database-fd-practice"] = {
     ...guides["database-prediction"],
     questionTabIds: Object.fromEntries((window.DATABASE_FD_PRACTICE_QUESTION_DATA || []).map((q) => [q.id, "dependencies"]))
