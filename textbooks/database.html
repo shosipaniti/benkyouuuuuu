@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>データベース工学｜後期の教科書</title><link rel="stylesheet" href="book.css"><script src="reader.js" defer></script></head>
+<body class="database">
+<nav class="reader-nav" aria-label="教科書の操作">
+  <div class="reader-nav-inner">
+    <a href="../#textbooks">← 教科書</a>
+    <a href="#cover">目次</a>
+    <a href="database.pdf">印刷用PDF</a>
+  </div>
+</nav>
+<main>
+<section class="page cover" id="cover">
+  <div class="running"><b>2026年度 後期</b><span>大学講義の復習ノート</span></div>
+  <p class="kicker">正規化・SQL・設計</p>
+  <h1>データベース工学</h1>
+  <p class="sub">表を分け、必要な形に戻す</p>
+  <p class="lead">注文の行すべてに商品名を書けば、一覧はすぐ読める。しかし商品名が変わったとき、どの行を直せばよいのか。表の持ち方と、利用者に見せる形を分けると、この問題を解ける。</p>
+  <figure>
+    <div class="flow">
+      <div class="node"><b>要件を読む</b>1行は何を表すか</div>
+      <div class="node"><b>表を設計する</b>何が何を決めるか</div>
+      <div class="node"><b>SQLで組み立てる</b>誰に何を見せるか</div>
+    </div>
+    <figcaption>後期の設計問題で共通する三つの判断。</figcaption>
+  </figure>
+  <p class="scope"><strong>本編の範囲</strong>：確認できた第8〜10回の講義と演習。鍵、関数従属性、SQLは前の範囲から厳選した。第11〜12回の予定項目はp. 9の予習で扱う。予習は出題範囲の確定を意味しない。</p>
+  <nav class="contents" aria-label="目次">
+    <a href="#basics"><span>基礎　鍵とSQLを思い出す</span><span>02</span></a>
+    <a href="#fd"><span>第8回　何が何を決めるか</span><span>03</span></a>
+    <a href="#normalize"><span>第8回　表を第3正規形まで分ける</span><span>04</span></a>
+    <a href="#bcnf"><span>第8回　BCNFと分解後の制約</span><span>05</span></a>
+    <a href="#views"><span>第9回　ビューを作って検索する</span><span>06</span></a>
+    <a href="#layers"><span>第9回　三層スキーマと集計</span><span>07</span></a>
+    <a href="#design"><span>第10回　音楽教室の設計</span><span>08</span></a>
+    <a href="#preview"><span>予習　高次正規形とトランザクション</span><span>09</span></a>
+    <a href="#practice"><span>確認問題と解答</span><span>10</span></a>
+  </nav>
+  <footer class="foot"><span>参照ページは、各講義PDFの先頭を1とした番号。</span><span class="folio">01 / 10</span></footer>
+</section>
+
+<section class="page" id="basics">
+  <div class="running"><b>データベース工学</b><span>基礎</span></div>
+  <p class="kicker">第1〜6回から必要な部分</p>
+  <h2>鍵とSQLを思い出す</h2>
+  <p>氏名が今の表で重複していない。それだけでは、氏名で学生を識別できるとは言えない。同姓同名が加わっても識別できるか、業務上の決まりから判断する。</p>
+  <h3>1行を識別する列と、別の行を指す列</h3>
+  <table><thead><tr><th>用語</th><th>判断のしかた</th><th>例</th></tr></thead><tbody>
+    <tr><td>スーパーキー</td><td>1行を一意に決める属性の組。余分な属性を含んでもよい。</td><td>学番と氏名</td></tr>
+    <tr><td>候補キー</td><td>1行を一意に決め、どの属性を除いても一意でなくなる組。</td><td>学番</td></tr>
+    <tr><td>主キー（PK）</td><td>候補キーから主として使うものを一つ選ぶ。</td><td>学生表の学番</td></tr>
+    <tr><td>外部キー（FK）</td><td>別表などのキーを参照する。同じ値を複数行で使える。</td><td>学生表の学科ID</td></tr>
+  </tbody></table>
+  <p>「学番と科目IDで一つの成績を識別する」ときは複合キーになる。学番だけでは履修科目が複数あるからだ。属性は列、タプルは行、スキーマは表の構造を指す。</p>
+  <h3>行を絞る、列を選ぶ、別表と組み合わせる</h3>
+  <figure><div class="flow">
+    <div class="node"><b>結合</b><code>JOIN … ON …</code><br>対応する行をつなぐ</div>
+    <div class="node"><b>選択</b><code>WHERE …</code><br>条件に合う行を残す</div>
+    <div class="node"><b>射影</b><code>SELECT DISTINCT …</code><br>必要な列の組を取り出す</div>
+  </div><figcaption>関係代数の射影は重複を除く。SQLのSELECTだけでは、同じ出力行が複数残ることがある。</figcaption></figure>
+  <pre>SELECT s.name, d.name AS department_name
+FROM students AS s
+JOIN departments AS d ON s.department_id = d.id
+WHERE s.grade = 3
+ORDER BY s.id;</pre>
+  <p><code>ON</code>は学生と学科を結ぶ鍵、<code>WHERE</code>は学生を3年生に絞る条件。<code>AS</code>は名前を付け替える指定で、<code>ORDER BY</code>がなければ出力順は保証されない。グループを数えるときは<code>GROUP BY</code>と<code>COUNT</code>、集計したグループを絞るときは<code>HAVING</code>を使う。</p>
+  <footer class="foot"><span>参照：第1回 PDF p.57–69、第2回 p.12–19、第5回 p.29–32, 40, 51–57、第6回 p.42–52</span><span class="folio">02 / 10</span></footer>
+</section>
+
+<section class="page" id="fd">
+  <div class="running"><b>データベース工学</b><span>第8回 正規化</span></div>
+  <p class="kicker">関数従属性と無損失分解</p>
+  <h2>何が何を決めるか</h2>
+  <p>同じ商品IDの行がいくつあっても商品名は同じ、という業務ルールがある。このとき「商品ID → 商品名」という<strong>関数従属性（FD）</strong>が成り立つ。左辺が同じなら右辺も同じ、が判定基準だ。商品名から商品IDが決まるとは限らない。</p>
+  <h3>表から反例を探し、設計では要件を確認する</h3>
+  <p>同じ商品IDで商品名が異なる2行があれば、このFDは成立しない。逆に、表に一度しか現れない値に反例がなくても、将来まで決まるとは言えない。候補キーや分解は、偶然の値ではなく要件にあるFDで判断する。</p>
+  <div class="formula">受注ID → 顧客ID　　顧客ID → 顧客名<br>したがって：受注ID → 顧客名</div>
+  <p>左辺から順にFDを適用して得られる属性の集合を<strong>属性閉包</strong>と呼ぶ。R(A,B,C,D)で A→B、B→C、C→D なら A⁺＝{A,B,C,D} で、Aは候補キー。B⁺にはAが入らないためBはキーではない。</p>
+  <h3>分けた表を結ぶと、同じ行だけが戻るか</h3>
+  <figure>
+    <div class="pair">
+      <div><b>元のR(A,B,C)</b>
+        <table class="tight"><thead><tr><th>A</th><th>B</th><th>C</th></tr></thead><tbody><tr><td>a1</td><td>b</td><td>c1</td></tr><tr><td>a2</td><td>b</td><td>c2</td></tr></tbody></table>
+      </div>
+      <div><b>R₁(A,B) と R₂(B,C) をBで結合</b>
+        <table class="tight"><thead><tr><th>A</th><th>B</th><th>C</th></tr></thead><tbody><tr><td>a1</td><td>b</td><td>c1</td></tr><tr><td>a1</td><td>b</td><td><b>c2（余分）</b></td></tr><tr><td>a2</td><td>b</td><td><b>c1（余分）</b></td></tr><tr><td>a2</td><td>b</td><td>c2</td></tr></tbody></table>
+      </div>
+    </div>
+    <figcaption>共通のBがAもCも決めないと、分解で失った対応が余分な行として現れることがある。</figcaption>
+  </figure>
+  <div class="callout"><p><strong>二分解の見分け方</strong>　FDを前提に、共通属性が片方の表の全属性を決めれば無損失。例えば B→C があれば上の分解でも無損失になる。共通列が「ある」だけでは足りない。</p></div>
+  <footer class="foot"><span>参照：第6回 PDF p.46–52, 58–60、第8回 PDF p.17–21</span><span class="folio">03 / 10</span></footer>
+</section>
+
+<section class="page" id="normalize">
+  <div class="running"><b>データベース工学</b><span>第8回 正規化</span></div>
+  <p class="kicker">第1・第2・第3正規形</p>
+  <h2>注文と商品を分ける</h2>
+  <p>「注文203の明細1はペンを2個、明細2はノートを1冊」と分かっている。これを一つのセルにリストで入れると、数量だけを扱うのが難しい。まず明細ごとに行を作る。</p>
+  <table class="tight"><thead><tr><th>受注ID</th><th>行番号</th><th>受注日</th><th>商品ID</th><th>商品名</th><th>数量</th></tr></thead><tbody><tr><td>203</td><td>1</td><td>11/11</td><td>P17</td><td>ペン</td><td>2</td></tr><tr><td>203</td><td>2</td><td>11/11</td><td>P24</td><td>ノート</td><td>1</td></tr><tr><td>305</td><td>1</td><td>11/12</td><td>P17</td><td>ペン</td><td>3</td></tr></tbody></table>
+  <p><strong>第1正規形（1NF）</strong>では各セルに一つの値を置く。この例の主キーは（受注ID, 行番号）。受注IDだけでも、行番号だけでも、別の明細と区別できない。</p>
+  <figure>
+    <div class="stack">
+      <div><b>1NF</b>　明細（<u>受注ID, 行番号</u>, 受注日, 商品ID, 商品名, 数量）</div>
+      <div><b>2NF</b>　受注（<u>受注ID</u>, 受注日） ／ 明細（<u>受注ID, 行番号</u>, 商品ID, 商品名, 数量）</div>
+      <div><b>3NF</b>　受注（<u>受注ID</u>, 受注日） ／ 明細（<u>受注ID, 行番号</u>, 商品ID, 数量）<br>　　　　 商品（<u>商品ID</u>, 商品名）</div>
+    </div>
+    <figcaption>下線は各表の主キー。分けた先への参照は元の表に残す。</figcaption>
+  </figure>
+  <h3>受注日は、キーの一部だけで決まる</h3>
+  <p>受注ID → 受注日。明細のキーの一部だけで決まるので、<strong>部分関数従属</strong>である。日付を受注表へ移すと、候補キーの一部が非キー属性を決める関係を解消できる。ここが2NFの判定だ。</p>
+  <h3>商品名は、いったん商品IDを求めると決まる</h3>
+  <p>（受注ID, 行番号）→ 商品ID → 商品名。明細のキーから、キーでない商品IDを経由して商品名が決まる。この<strong>推移的な依存</strong>を解くため、商品名を商品表に置く。P17の改名は1行直せばよくなり、明細がない新商品も登録できる。</p>
+  <div class="callout"><p><strong>試験で追う順</strong>　一行の意味 → 候補キー → FDの左辺 → 分けた表の主キーと外部キー。2NFでも商品名の繰り返しは残り得る。</p></div>
+  <footer class="foot"><span>参照：第8回 PDF p.24–33, 39–46, 54–55, 63–66</span><span class="folio">04 / 10</span></footer>
+</section>
+
+<section class="page" id="bcnf">
+  <div class="running"><b>データベース工学</b><span>第8回 正規化</span></div>
+  <p class="kicker">Boyce-Codd正規形</p>
+  <h2>分けた表だけで制約を守れるか</h2>
+  <p>キーに含まれる列も、別の列で決まることがある。候補キーが一つとは限らないからだ。こうした表では、第3正規形を満たしても、より強い条件には届かない場合がある。</p>
+  <table><thead><tr><th>正規形</th><th>非自明なFD <code>X → A</code> の条件</th></tr></thead><tbody>
+    <tr><td>第3正規形（3NF）</td><td>Xがスーパーキー、またはAがどれかの候補キーに含まれる。</td></tr>
+    <tr><td>Boyce-Codd正規形（BCNF）</td><td>Xがスーパーキー。右辺が候補キーの一部という理由では例外にできない。</td></tr>
+  </tbody></table>
+  <p class="small">右辺のAが既にXに含まれるFDは自明。例えば AB→A は判定から除く。</p>
+  <h3>候補キーがABとACに分かれる例</h3>
+  <p>R(A,B,C)に AB→C と C→B がある。ABはCまで決める。ACもC→BでBを決める。CだけではAを決められない。</p>
+  <div class="formula">AB⁺＝{A,B,C}　 AC⁺＝{A,B,C}　 C⁺＝{B,C}</div>
+  <p>C→Bの右辺Bは候補キーABの一部。したがって3NFには反しない。一方、左辺CはスーパーキーではないのでBCNFには反する。</p>
+  <h3>無損失と従属性保存は別に確かめる</h3>
+  <p>RをR₁(C,B)とR₂(A,C)に分けると、共通のCでR₁を決められるため<strong>無損失</strong>。元の行は自然結合で復元できる。だが AB→C はどちらか一方の表に収まらない。この例では、分解先だけで元のFDを導くこともできないため<strong>従属性保存</strong>ではない。</p>
+  <figure><div class="pair"><div class="node"><b>データの検査</b>結合したとき、元の行だけが戻るか。</div><div class="node"><b>業務ルールの検査</b>分けた先だけを見て、元のFDを守れるか。</div></div>
+  <figcaption>「行を戻せる」ことと「制約を個別の表で検査できる」ことを分けて判定する。</figcaption></figure>
+  <h3>異常の名前は、何が困るかで区別する</h3>
+  <p><b>挿入</b>：注文がないと商品自体を登録できない。<b>削除</b>：最後の明細を消すと商品名まで消える。<b>変更</b>：商品名を一部の行だけ変更して食い違う。</p>
+  <footer class="foot"><span>参照：第8回 PDF p.46–55（例題の属性は置き換え）</span><span class="folio">05 / 10</span></footer>
+</section>
+
+<section class="page" id="views">
+  <div class="running"><b>データベース工学</b><span>第9回 ビュー</span></div>
+  <p class="kicker">CREATE VIEW と問い合わせの合成</p>
+  <h2>分けた表から一覧を作る</h2>
+  <p>正規化した表は更新しやすい。ただ、売場名と社員名を毎回結合するのは手間がかかる。そこで、一覧を作るSELECTに名前を付ける。それが通常の<strong>ビュー</strong>だ。検索の結果を別表に複製するわけではない。</p>
+  <pre>CREATE VIEW department_employees AS
+SELECT d.name AS department_name,
+       e.name AS employee_name, e.salary
+FROM employees AS e
+JOIN departments AS d ON e.manager_id = d.manager_id;
+
+SELECT employee_name, salary
+FROM department_employees
+WHERE department_name = '家具'
+ORDER BY employee_name;</pre>
+  <p>この演習では社員と売場を <code>manager_id</code> の一致で対応させる。<code>AS</code>で二つの<code>name</code>に別名を付けると、ビューの利用側でも区別できる。展開したSQLでは、同じ結合のあと <code>WHERE d.name = '家具'</code> と書けばよい。</p>
+  <table class="tight"><thead><tr><th>ビューの例</th><th>何を利用者に見せるか</th></tr></thead><tbody>
+    <tr><td><code>employee_names</code></td><td>社員番号と氏名だけを公開する。列を選ぶ射影の例。</td></tr>
+    <tr><td><code>book_employees</code></td><td>書籍売場だけ。売場名を使って行を絞る。</td></tr>
+    <tr><td><code>department_employees</code></td><td>結合を共通化し、使う側で閲覧したい売場を選ぶ。</td></tr>
+  </tbody></table>
+  <h3>SQLiteで定義を確認する</h3>
+  <p><code>.tables</code>には表とビューが並ぶ。<code>.schema</code>で<code>CREATE TABLE</code>か<code>CREATE VIEW</code>かを確認する。どちらもSQLite CLIのコマンドであり、通常のSQL文ではない。</p>
+  <div class="callout"><p><strong>元表を変えるとビューの表示も変わる</strong>　SQLiteの通常のビューは直接更新できない。更新は元表で行う（<code>INSTEAD OF</code>トリガで更新動作を定義する方法もある）。<code>DROP VIEW</code>で消すのはビューの定義。</p></div>
+  <p class="small">仕様確認：<a href="https://www.sqlite.org/lang_createview.html">SQLite CREATE VIEW</a> ／ <a href="https://www.sqlite.org/lang_select.html">SQLite SELECT</a></p>
+  <footer class="foot"><span>参照：第9回 PDF p.14–29, 40, 44–45, 66–67</span><span class="folio">06 / 10</span></footer>
+</section>
+
+<section class="page" id="layers">
+  <div class="running"><b>データベース工学</b><span>第9回 ビュー</span></div>
+  <p class="kicker">データ独立性と読み取りの設計</p>
+  <h2>見え方と保存の仕方を分ける</h2>
+  <figure>
+    <div class="stack">
+      <div><b>外部スキーマ</b>　利用者ごとに見える形　例：売場別の社員一覧</div>
+      <div><b>概念スキーマ</b>　DB全体の論理構造　例：社員表、売場表、鍵の関係</div>
+      <div><b>内部スキーマ</b>　物理的な格納やアクセス方法　例：ファイルやインデックス</div>
+    </div>
+    <figcaption>ANSI/SPARCの3層。上にいくほど利用者に近く、下にいくほど格納に近い。</figcaption>
+  </figure>
+  <p><strong>論理的データ独立性</strong>は、例えば元表を分けてもビューを調整して一覧の形を保つこと。<strong>物理的データ独立性</strong>は、格納方法を変えても表やSQLの論理的な意味を保てること。</p>
+  <h3>ビューと非正規化は、同じ一覧に見えても違う</h3>
+  <p>ビューに商品名を表示するだけなら、商品名の値は元表に一つ。<strong>非正規化</strong>して明細にも保存するなら、読み取り時の結合を減らせる場合がある代わりに、改名時に値を同期する必要がある。重複が必要かは、まず検索の頻度と速度を測って判断する。</p>
+  <h3>結合相手がいない行も数える場合</h3>
+  <pre>SELECT d.id, COUNT(e.id) AS employees
+FROM departments AS d
+LEFT JOIN employees AS e ON e.manager_id = d.manager_id
+GROUP BY d.id
+ORDER BY d.id;</pre>
+  <p>どの売場も残したいので売場表を左に置く。社員がいない売場にも、右側が<code>NULL</code>の出力行が1行できる。<code>COUNT(*)</code>なら1、NULLを数えない<code>COUNT(e.id)</code>なら0になる。</p>
+  <div class="callout"><p><strong>ON と WHERE の違いが出る</strong>　LEFT JOINで右側の条件を<code>WHERE</code>に書くと、右側がNULLの行まで消える場合がある。左側を残しながら右側の候補を絞るなら、右側に関する条件を<code>ON</code>に含める。</p></div>
+  <footer class="foot"><span>参照：第9回 PDF p.31–39, 48–64、第5回 p.51–57、第10回 p.68–71</span><span class="folio">07 / 10</span></footer>
+</section>
+
+<section class="page" id="design">
+  <div class="running"><b>データベース工学</b><span>第10回 設計事例</span></div>
+  <p class="kicker">概念設計から論理設計へ</p>
+  <h2>音楽教室の1行を決める</h2>
+  <p>同じ講座を毎週開くなら、講座名は共通でも日付は回ごとに違う。振替で教室が変わる要件があるなら、教室を講座だけに持たせる設計では表せない。この例では「講座」と「開催回」を別々に扱う。</p>
+  <figure>
+    <svg class="diagram" viewBox="0 0 640 113" role="img" aria-label="講座と開催回は1対多、開催回と教室は多対1。開催回の表が両方への外部キーを持つ">
+      <rect class="box" x="5" y="9" width="151" height="67" rx="3"/>
+      <rect class="box" x="235" y="9" width="170" height="67" rx="3"/>
+      <rect class="box" x="484" y="9" width="151" height="67" rx="3"/>
+      <path class="line" d="M156 45H235 M405 45H484"/>
+      <text x="23" y="34" font-weight="700">講座</text><text x="23" y="60">主キー：講座ID</text>
+      <text x="252" y="34" font-weight="700">開催回</text><text x="252" y="60">FK：講座ID、教室ID</text>
+      <text x="502" y="34" font-weight="700">教室</text><text x="502" y="60">主キー：教室ID</text>
+      <text x="163" y="37">1</text><text x="214" y="37">多</text><text x="413" y="37">多</text><text x="468" y="37">1</text>
+      <text x="5" y="105">一つの講座は複数回開催でき、一つの教室は複数回に使える。</text>
+    </svg>
+    <figcaption>開催回の主キーは開催回ID。日時は開催回に保存する。関連先を示す外部キーは、多の側に置く。</figcaption>
+  </figure>
+  <h3>要件→関係→鍵、の順に置く</h3>
+  <ol>
+    <li><b>要件を聞く</b>。生徒は複数の講座を受講できるか。同じ講座の同じ生徒を二重に登録できるか。</li>
+    <li><b>多対多を表す</b>。二重登録を許さないなら、受講表の主キーを <code>(student_id, course_id)</code> にする。それぞれの列が生徒表と講座表を参照する外部キー。</li>
+    <li><b>属性か表かを決める</b>。教室は定員を持ち、複数回から参照されるので独立させる。部屋名が別拠点で重複しても、一意のIDで識別できる。</li>
+    <li><b>重複を点検する</b>。拠点が教室から一意に決まるなら、開催回に同じ拠点をむやみに置かない。ただし「登録拠点」と「実施拠点」のように意味が違えば、二つの関係に意味がある。</li>
+  </ol>
+  <h3>担当が決まっていない翌週の回も残す</h3>
+  <p>担当を0人または1人とするなら、<code>teacher_id</code>を任意にできる。未定なら<code>IS NULL</code>で調べ、担当者名と未定の回を同じ一覧に出すならLEFT JOIN。教員と生徒を兼ねる人の氏名は共通の人表に置く。連絡先が複数あり得るなら、人IDで結ぶ連絡先表に1件1行で持つ。</p>
+  <pre>SELECT s.id, t.name AS teacher_name
+FROM sessions AS s
+LEFT JOIN teachers AS t ON s.teacher_id = t.id;</pre>
+  <p class="small"><b>CSVを入れる前に</b>　既存表の列順とCSVのヘッダを確認。SQLite CLIでヘッダ付きなら、例として <code>.import --csv --skip 1 rooms.csv rooms</code>。取り込み後に行数・空欄・重複を確認する。</p>
+  <footer class="foot"><span>参照：第10回 PDF p.20–30, 38–56, 58–76（図は学習用に簡略化）</span><span class="folio">08 / 10</span></footer>
+</section>
+
+<section class="page preview" id="preview">
+  <div class="running"><b>データベース工学</b><span>予習・講義資料未確認</span></div>
+  <p class="kicker">授業予定の第11〜12回</p>
+  <h2>高次正規形とトランザクション</h2>
+  <p>以下は授業予定にある項目を読むための導入。講義で扱う細部と期末範囲は、配布後の資料で確認する。</p>
+  <h3>第11回の予習　独立した二つの多値情報</h3>
+  <p>一人の生徒が「ピアノ・ギター」を学び、「月・木」に来られる。楽器と曜日が独立なら、三列の表で持つと2×2の行が必要になる。水曜を加えるだけで、全楽器分の行を増やすことになる。</p>
+  <figure><div class="flow">
+    <div class="node"><b>元の表</b>生徒 × 楽器 × 曜日</div>
+    <div class="node"><b>分解1</b>生徒と楽器</div>
+    <div class="node"><b>分解2</b>生徒と曜日</div>
+  </div><figcaption>楽器ごとに曜日が決まるルールなら、この二分解は余分な組み合わせを作る。独立かどうかが判定の前提。</figcaption></figure>
+  <p><strong>多値従属性</strong> X ↠ Y は、同じXに対してYの取り得る値が残りの属性と独立に組み合わさるという制約。4NFでは、非自明な多値従属性の左辺がスーパーキーであることを求める。<a href="https://www.comp.nus.edu.sg/~lingtw/papers/fagin.pdf">Faginの原論文</a></p>
+  <h3>第12回の予習　途中だけを確定させない</h3>
+  <p>注文の記録と在庫の減算は、一方だけ成功すると帳尻が合わない。まとめて確定、または取り消す仕事の単位を<strong>トランザクション</strong>という。</p>
+  <figure><div class="flow">
+    <div class="node"><b><code>BEGIN</code></b>処理を開始</div>
+    <div class="node"><b>複数の更新</b>注文と在庫を変更</div>
+    <div class="node"><b><code>COMMIT</code></b>成功なら確定<br>失敗なら<code>ROLLBACK</code></div>
+  </div></figure>
+  <table class="tight"><thead><tr><th>ACID</th><th>意味</th></tr></thead><tbody>
+    <tr><td>原子性</td><td>一連の操作が全部成立するか、全部取り消されるか。</td></tr>
+    <tr><td>一貫性</td><td>正しい処理の前後で、定めた制約が保たれる。</td></tr>
+    <tr><td>独立性（分離性）</td><td>同時実行時に、途中状態の見え方などを制御する。</td></tr>
+    <tr><td>耐久性</td><td>確定した変更が障害後も残る。</td></tr>
+  </tbody></table>
+  <p class="small">仕様確認：<a href="https://www.sqlite.org/lang_transaction.html">SQLite Transaction</a>。SQL文の失敗でトランザクション全体が必ず取り消されるとは限らない。実装では処理結果を確認して確定・取り消しを選ぶ。</p>
+  <footer class="foot"><span>予定の出典：第10回 PDF p.3。高次正規形の位置づけ：第8回 PDF p.22–24。</span><span class="folio">09 / 10</span></footer>
+</section>
+
+<section class="page" id="practice">
+  <div class="running"><b>データベース工学</b><span>確認問題</span></div>
+  <p class="kicker">本編の復習</p>
+  <h2>設計とSQLを自分で説明する</h2>
+  <ol class="practice">
+    <li><b>FDと主キー</b>　明細のキーは（受注ID, 行番号）。受注ID→受注日、商品ID→商品名が成り立つ。受注日と商品名は、それぞれどの段階で何表に移すか。</li>
+    <li><b>分解の判定</b>　R(A,B,C)をR₁(A,B)とR₂(B,C)に分ける。B→Cが成立する場合、無損失か。理由は何か。</li>
+    <li><b>ビューの展開</b>　講義の <code>department_employees</code> から家具売場だけを選ぶ。元表で直接書く場合の結合条件と絞り込み条件を答える。</li>
+    <li><b>NULLと集約</b>　売場を左に社員を右にLEFT JOINした。社員がいない売場をグループにしたとき、<code>COUNT(*)</code>と<code>COUNT(e.id)</code>の出力はどう違うか。</li>
+    <li><b>設計理由</b>　生徒と講座は多対多で、同じ組の登録は1件だけとする。中間表の主キーと外部キーを答える。</li>
+  </ol>
+  <h3>解答と見直すページ</h3>
+  <table class="tight"><thead><tr><th>問</th><th>解答の筋道</th><th>参照</th></tr></thead><tbody>
+    <tr><td>01</td><td>受注日はキーの一部によるので2NFへの分解で受注表へ。商品名は商品IDを経由するので3NFへの分解で商品表へ。</td><td>p. 4</td></tr>
+    <tr><td>02</td><td>無損失。共通属性BがR₂のBとCを決定する。</td><td>p. 3</td></tr>
+    <tr><td>03</td><td><code>ON e.manager_id = d.manager_id</code> と <code>WHERE d.name = '家具'</code>。結びつける条件と残す条件は別。</td><td>p. 6</td></tr>
+    <tr><td>04</td><td>右側がNULLの行が1行ある。<code>COUNT(*)</code>は1、<code>COUNT(e.id)</code>は0。</td><td>p. 7</td></tr>
+    <tr><td>05</td><td>受講表のPKは（生徒ID, 講座ID）。生徒IDは生徒を、講座IDは講座を参照するFK。</td><td>p. 8</td></tr>
+  </tbody></table>
+  <div class="callout"><p>答えが合っていても、<strong>どの値が同じときに、何が一つに決まるか</strong>まで説明できれば、表や属性名を変えた問題にも対応しやすい。</p></div>
+  <p class="small">さらに解く：<a href="https://shosipaniti.github.io/benkyouuuuuu/">学習サイト</a> → 後期 → 「データベース 期末 予想問題」「データベース 小テスト3」「FD・正規化 練習」。</p>
+  <footer class="foot"><span>出典：データベース工学の講義PDFと演習（第8〜10回中心）。練習問題と図は学習用に再構成。</span><span class="folio">10 / 10</span></footer>
+</section>
+</main>
+</body></html>

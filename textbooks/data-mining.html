@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>データマイニング｜後期の教科書</title><link rel="stylesheet" href="book.css"><script src="reader.js" defer></script></head>
+<body class="mining">
+<nav class="reader-nav" aria-label="教科書の操作">
+  <div class="reader-nav-inner">
+    <a href="../#textbooks">← 教科書</a>
+    <a href="#cover">目次</a>
+    <a href="data-mining.pdf">印刷用PDF</a>
+  </div>
+</nav>
+<main>
+<section class="page cover" id="cover">
+  <div class="running"><b>2026年度 後期</b><span>大学講義の復習ノート</span></div>
+  <p class="kicker">推定・相関ルール・分類</p>
+  <h1>データマイニング</h1>
+  <p class="sub">データを数え、予測を確かめる</p>
+  <p class="lead">「9割が正解」と聞いても、それだけではモデルを評価できない。誰を数えたのか、何件だったのか、学習に使わなかったデータなのか。分母と比較相手を決めるところから始める。</p>
+  <figure><div class="flow">
+    <div class="node"><b>第8回</b>母集団を推定する<br>確率を予測する</div>
+    <div class="node"><b>第9回</b>一緒に現れる項目を<br>数えて比べる</div>
+    <div class="node"><b>第10回</b>木で分類する<br>未知データで評価する</div>
+  </div></figure>
+  <p class="scope"><strong>本編の範囲</strong>：確認できた第8〜10回の講義と演習、小テスト3。前の範囲からは後半に使う計算と、小テストに再登場した図・手法だけを収めた。第11〜12回は予習で、出題範囲を確定するものではない。</p>
+  <nav class="contents" aria-label="目次">
+    <a href="#basics"><span>基礎　データの形と手法を見分ける</span><span>02</span></a>
+    <a href="#proportion"><span>第8回　比率の点推定と信頼区間</span><span>03</span></a>
+    <a href="#aic"><span>第8回　回帰・過学習・AIC</span><span>04</span></a>
+    <a href="#logistic"><span>第8回　ロジスティック回帰と精度</span><span>05</span></a>
+    <a href="#rules"><span>第9回　支持度、確信度、リフト</span><span>06</span></a>
+    <a href="#apriori"><span>第9回　アプリオリとグラフの読み方</span><span>07</span></a>
+    <a href="#mean"><span>第10回　母平均の区間推定</span><span>08</span></a>
+    <a href="#cart"><span>第10回　決定木とジニ不純度</span><span>09</span></a>
+    <a href="#forest"><span>第10回　枝刈りとランダムフォレスト</span><span>10</span></a>
+    <a href="#preview"><span>予習　SVM、距離、自己組織化マップ</span><span>11</span></a>
+    <a href="#practice"><span>確認問題と解答</span><span>12</span></a>
+  </nav>
+  <footer class="foot"><span>参照ページは、各講義PDFの先頭を1とした番号。</span><span class="folio">01 / 12</span></footer>
+</section>
+
+<section class="page" id="basics">
+  <div class="running"><b>データマイニング</b><span>基礎</span></div>
+  <p class="kicker">後半で使う既習範囲</p>
+  <h2>データの形と手法を見分ける</h2>
+  <p>気温から電力需要を知りたいなら、気温は<strong>説明変数</strong>、電力需要は<strong>目的変数</strong>。目的変数が数値なら回帰、種類なら分類。正解ラベルを使わず似た観測を集める場合はクラスタリングになる。</p>
+  <table><thead><tr><th>やりたいこと</th><th>手法・表示</th><th>見分ける目印</th></tr></thead><tbody>
+    <tr><td>似たデータをまとめる</td><td>クラスタリング</td><td>ウォード法は結合で増える群内平方和を小さくする。階層型の結果は樹形図（デンドログラム）。</td></tr>
+    <tr><td>数値の軸を減らす</td><td>主成分分析（PCA）</td><td>分散を最も多く表す軸が第1主成分。寄与率＝その軸の分散÷全軸の分散の和。</td></tr>
+    <tr><td>カテゴリの組の割合を見る</td><td>クロス集計、モザイクプロット</td><td>クロス集計は組み合わせごとの度数。モザイクではセル面積が全体に占める比率。</td></tr>
+    <tr><td>カテゴリ同士の関連を低次元で見る</td><td>対応分析</td><td>質的データのクロス集計表を使う。通常のPCAを生の度数表にかけるだけではない。</td></tr>
+  </tbody></table>
+  <h3>連続値で比べる準備</h3>
+  <p>平均は中心、分散は平均からの偏差の二乗を集計した量、標準偏差は分散の平方根。相関は一緒に変動する傾向で、因果関係の証明ではない。単位が違う変数で距離を使うなら、必要に応じて尺度をそろえる。</p>
+  <div class="formula">標準化 z＝(x−平均) / 標準偏差<br>0〜1変換 x′＝(x−最小値) / (最大値−最小値)</div>
+  <p>例えば温度が12〜32℃の学習データなら、22℃は0〜1変換で0.5。同じ列が定数なら分母が0になるので、そのまま式には入れられない。テストデータには、学習データで求めた変換を適用する。</p>
+  <div class="callout"><p><strong>樹形図と決定木は別物</strong>　樹形図は集団がどう結合されたかの記録。決定木は入力に対して条件をたどり、予測を出すモデル。</p></div>
+  <footer class="foot"><span>参照：第3回 PDF p.24, 30–34、第4回 p.28, 41–48、第5回 p.38–43、第6回 p.24–27</span><span class="folio">02 / 12</span></footer>
+</section>
+
+<section class="page" id="proportion">
+  <div class="running"><b>データマイニング</b><span>第8回 推定</span></div>
+  <p class="kicker">母比率の推定</p>
+  <h2>同じ20%でも、確かさは違う</h2>
+  <p>商品を欲しいと答えたのが150人中30人でも、4500人中900人でも、比率は20%。一つの値で表す<strong>点推定</strong>は同じだが、標本が変わったときのぶれは同じではない。そこで<strong>区間推定</strong>を行う。</p>
+  <div class="formula">p̂＝該当人数 / n<br>標準誤差 SE＝√{p̂(1−p̂)/n}<br>母比率の近似95%信頼区間：p̂ ± 1.96×SE</div>
+  <h3>30人／150人の95%信頼区間</h3>
+  <ol>
+    <li>比率を小数で求める。p̂＝30÷150＝0.200。</li>
+    <li>標準誤差を求める。√(0.200×0.800÷150) ≈ 0.03266。</li>
+    <li>95%の半幅は1.96×0.03266 ≈ 0.06401。中心から引いて下限0.136、足して上限0.264。</li>
+  </ol>
+  <figure>
+    <svg class="diagram" viewBox="0 0 640 145" role="img" aria-label="150人の区間0.136から0.264、4500人の区間0.188から0.212。中心は同じ">
+      <path class="gridline" d="M186 116H592 M211 111v10 M330 111v10 M449 111v10 M568 111v10"/>
+      <text x="10" y="30">n = 150</text><text x="10" y="79">n = 4,500</text>
+      <path class="line" d="M208 26H570 M208 18v16 M570 18v16 M355 75H423 M355 67v16 M423 67v16"/>
+      <circle class="tone" cx="389" cy="26" r="4"/><circle class="tone" cx="389" cy="75" r="4"/>
+      <text x="208" y="55">0.136</text><text x="527" y="55">0.264</text>
+      <text x="301" y="81">0.188</text><text x="433" y="81">0.212</text>
+      <text x="365" y="141">中心 0.20</text>
+    </svg>
+    <figcaption>点は推定比率、線は同じ方法で求めた95%信頼区間。比率が同じなら幅は1/√nに比例する。</figcaption>
+  </figure>
+  <pre>n &lt;- 150
+p_hat &lt;- 30 / n
+p_hat + c(-1, 1) * 1.96 * sqrt(p_hat * (1-p_hat) / n)</pre>
+  <p>95%とは、同じ抽出と計算を繰り返したとき作った区間が真の母比率を含む割合。母比率自体が動くわけではない。講義の式は正規近似なので、少数標本や0・1に近い比率では近似に注意する。調査対象の偏りは、人数を増やすだけでは解消しない。</p>
+  <footer class="foot"><span>参照：第8回 PDF p.6–21, 41–43、DM小テスト3 問2</span><span class="folio">03 / 12</span></footer>
+</section>
+
+<section class="page" id="aic">
+  <div class="running"><b>データマイニング</b><span>第8回 回帰とモデル選択</span></div>
+  <p class="kicker">線形回帰・ニューラルネット・赤池情報量規準</p>
+  <h2>当てはめすぎたモデルを見分ける</h2>
+  <p>気温から電力需要を予測する直線は読解しやすい。しかし冷房と暖房の両方が使われるなら、一年を一本の直線で表すのは難しい。直線より柔軟なニューラルネットを試す理由になる。</p>
+  <table class="tight"><thead><tr><th>考える対象</th><th>計算／Rの例</th></tr></thead><tbody>
+    <tr><td>線形回帰の予測</td><td>ŷ＝b＋a₁x₁＋…。<code>lm(y ~ x1 + x2, data=d)</code>。</td></tr>
+    <tr><td>残差</td><td>実測値−予測値。実測100、予測96なら残差は＋4。</td></tr>
+    <tr><td>当てはまり</td><td>R²＝1−残差平方和/全平方和（切片ありの回帰）。変数を増やす比較には自由度調整済みR²も見る。</td></tr>
+    <tr><td>ニューラルネット</td><td>演習は気温・湿度を入力、電力需要を出力。0〜1変換後、<code>nnet()</code>で学習。</td></tr>
+  </tbody></table>
+  <p>学習誤差が小さくても、別のデータで誤差が大きくなることがある。データ固有の揺らぎまで覚えた<strong>過学習</strong>だ。未使用のデータで予測を確かめる。</p>
+  <h3>AICで比べると何が変わるか</h3>
+  <div class="formula">AIC＝−2 ln L ＋ 2k　　L：最大尤度 ／ k：自由パラメータ数</div>
+  <table class="tight nums"><thead><tr><th>モデル</th><th>最大対数尤度 ln L</th><th>k</th><th>計算</th></tr></thead><tbody>
+    <tr><td>A</td><td>−50</td><td>3</td><td>100＋6＝106</td></tr><tr><td>B</td><td>−48</td><td>6</td><td>96＋12＝108</td></tr>
+  </tbody></table>
+  <p>Bの当てはまりの項は4改善したが、複雑さへの加算が6増えた。同じ観測データに当てはめた比較可能な候補なら、<strong>AICの小さいA</strong>を選ぶ。単純さだけで選ぶわけでも、AICでテスト精度が保証されるわけでもない。</p>
+  <pre>full &lt;- lm(mpg ~ ., data=mtcars)
+selected &lt;- MASS::stepAIC(full, trace=FALSE)
+formula(selected)  # mpg ~ wt + qsec + am
+AIC(full, selected)</pre>
+  <p class="small"><code>stepAIC</code>の表示値と<code>AIC()</code>の戻り値は定数項の扱いで異なる場合がある。比較は同じ計算方法で行う。<a href="https://stat.ethz.ch/R-manual/R-devel/library/stats/html/AIC.html">R公式 AIC</a></p>
+  <footer class="foot"><span>参照：第6回 PDF p.26–33、第8回 p.23–44, 46–58, 73, 76、DM小テスト3 問1・問3</span><span class="folio">04 / 12</span></footer>
+</section>
+
+<section class="page" id="logistic">
+  <div class="running"><b>データマイニング</b><span>第8回 ロジスティック回帰</span></div>
+  <p class="kicker">確率と分類結果は別</p>
+  <h2>確率を求め、しきい値で分類する</h2>
+  <p>普通の直線で確率を予測すると、負や1を超える値が出る。<strong>ロジスティック回帰</strong>では線形結合 z を作り、S字の関数に通して確率pを得る。</p>
+  <div class="formula">z＝b＋a₁x₁＋a₂x₂＋…　→　p＝1/(1＋exp(−z))</div>
+  <figure>
+    <svg class="diagram" viewBox="0 0 640 150" role="img" aria-label="横軸z、縦軸pのS字曲線。z=0のときp=0.5。">
+      <path class="gridline" d="M70 12V130H590 M70 71H590 M323 12V130"/>
+      <path class="line" d="M78 129 C201 127 253 120 286 96 C315 75 331 62 357 43 C393 18 439 13 579 12"/>
+      <circle class="tone" cx="323" cy="71" r="4"/>
+      <text x="20" y="17">1.0</text><text x="20" y="77">0.5</text><text x="20" y="134">0.0</text>
+      <text x="309" y="148">0</text><text x="600" y="134">z</text><text x="554" y="38">p</text>
+    </svg>
+    <figcaption>有限のzに対し 0＜p＜1。z＝0でp＝0.5。0と1には近づくが、式の値としては到達しない。</figcaption>
+  </figure>
+  <p>例えば z＝−1 なら p≈0.269。しきい値を0.5（以上を1）にすればクラス0だが、pそのものは0ではない。Rの<code>type="response"</code>は確率を返す。新規データを評価するには<code>newdata</code>を指定する。</p>
+  <pre>fit &lt;- glm(default ~ ., data=ISLR::Default, family=binomial())
+p_train &lt;- predict(fit, type="response")  # 学習データでの予測
+label &lt;- as.integer(p_train &gt;= 0.5)</pre>
+  <h3>混同行列は分母から読む</h3>
+  <p>実際に陽性で予測も陽性ならTP、誤って陽性にしたらFP、陽性を見逃したらFN、実際も予測も陰性ならTN。例えば TP=6、FP=2、FN=4、TN=8 の20件なら、下のように異なる。</p>
+  <table class="tight"><thead><tr><th>指標</th><th>何のうち何件か</th><th>計算</th></tr></thead><tbody>
+    <tr><td>正解率</td><td>全件のうち当たり</td><td>(6＋8)/20＝0.70</td></tr>
+    <tr><td>適合率</td><td>陽性と予測した中の当たり</td><td>6/(6＋2)＝0.75</td></tr>
+    <tr><td>再現率</td><td>実際の陽性のうち拾えた分</td><td>6/(6＋4)＝0.60</td></tr>
+    <tr><td>F1値</td><td>適合率と再現率の調和平均</td><td>2×0.75×0.60/(0.75＋0.60)≈0.667</td></tr>
+  </tbody></table>
+  <footer class="foot"><span>参照：第8回 PDF p.61–65, 71, 74–75。精度指標は知識工学の復習。第10回 p.75–76へ接続。</span><span class="folio">05 / 12</span></footer>
+</section>
+
+<section class="page" id="rules">
+  <div class="running"><b>データマイニング</b><span>第9回 相関ルール</span></div>
+  <p class="kicker">支持度・確信度・リフト</p>
+  <h2>「一緒に買う」を三つの分母で見る</h2>
+  <p>パンを買った人の75%が牛乳も買った。これは目を引く値だが、牛乳はもともと全取引の50%に出る。単に後件がよく売れることと、前件と一緒に現れやすいことは区別したい。</p>
+  <figure>
+    <div class="pair"><div>
+      <table class="tight nums"><thead><tr><th>100件の取引</th><th>牛乳あり</th><th>牛乳なし</th><th>計</th></tr></thead><tbody>
+        <tr><td>パンあり</td><td><b>15</b></td><td>5</td><td>20</td></tr><tr><td>パンなし</td><td>35</td><td>45</td><td>80</td></tr><tr><td>計</td><td>50</td><td>50</td><td>100</td></tr>
+      </tbody></table>
+    </div><div>
+      <table class="tight"><thead><tr><th>「パン⇒牛乳」</th><th>計算</th></tr></thead><tbody>
+        <tr><td>支持度</td><td>15/100＝0.15</td></tr><tr><td>確信度</td><td>15/20＝0.75</td></tr><tr><td>リフト</td><td>0.75/(50/100)＝1.50</td></tr>
+      </tbody></table>
+    </div></div>
+    <figcaption>トランザクション（取引）を1件と数える。同じ買い物かごにパンが2個あっても、支持度の件数は増えない。</figcaption>
+  </figure>
+  <div class="formula">支持度＝P(A∩B)　　確信度＝P(B｜A)<br>リフト＝P(B｜A)/P(B)＝P(A∩B)/{P(A)P(B)}</div>
+  <h3>向きを逆にするとどうなるか</h3>
+  <p>「牛乳⇒パン」でも両方を買った件数は15で、支持度は同じ。だが分母は牛乳を買った50件に変わり、確信度は15/50＝0.30。リフトは0.30/(20/100)＝1.50で変わらない。</p>
+  <h3>リフトが大きいルールをそのまま採用できない理由</h3>
+  <p>リフト1はAを条件にしてもBの観測比率が全体と同じ、1より大きければ条件付きの比率の方が高いことを示す。例えば珍しい魚を買った人が1件で、その人だけわさびも買ったとき、確信度は100%になる。しかし1件だけでは再現性を判断しにくい。</p>
+  <div class="callout"><p><strong>後件が複数なら「すべて」を数える</strong>　マグロ⇒{醤油, わさび}のBは「醤油か、わさび」ではない。両方入った取引を数える。関連があっても因果関係までは分からない。</p></div>
+  <footer class="foot"><span>参照：第9回 PDF p.13–26, 29–30（例の取引は学習用）</span><span class="folio">06 / 12</span></footer>
+</section>
+
+<section class="page" id="apriori">
+  <div class="running"><b>データマイニング</b><span>第9回 相関ルール</span></div>
+  <p class="kicker">候補の削減と可視化</p>
+  <h2>頻出集合からルールをしぼる</h2>
+  <p>{パン, 牛乳}が20%の取引にしか出ないなら、そこへ卵を足しても20%は超えない。三つすべてを含む取引は、二つを含む取引の一部だからだ。<strong>アプリオリ</strong>は、この性質を使って調べる集合を絞る。</p>
+  <figure><div class="flow">
+    <div class="node"><b>個別に数える</b>最小支持度以上の品目を残す</div>
+    <div class="node"><b>集合を大きくする</b>非頻出な部分集合を含む候補を除く</div>
+    <div class="node"><b>ルールに分ける</b>前件・後件を決め確信度で絞る</div>
+  </div><figcaption>支持度で集合、確信度で向きのあるルールを絞る。</figcaption></figure>
+  <pre>library(arules)
+data(Groceries)
+rules &lt;- apriori(Groceries, parameter=list(support=0.01, confidence=0.5))
+length(rules)
+inspect(head(sort(rules, by="lift"), 8))</pre>
+  <p>上の指定で、前件・後件を含む取引が全体の1%以上、前件の中で後件も含む割合が50%以上のルールを調べる。最低支持度を上げると、他の条件が同じなら、候補は増えない。</p>
+  <p>講義の寿司データは1行が1人で、1が「好き」。0は「好きではない」と無回答を区別しない。<code>SushiRules</code>を作ったなら、可視化にもこの名前を渡す。別のデータで作った<code>rules</code>を渡すと、別の図を読んでしまう。</p>
+  <h3>図の見かけと測った値を区別する</h3>
+  <table class="tight"><thead><tr><th>図・尺度</th><th>読むポイント</th></tr></thead><tbody>
+    <tr><td>相関ルールの散布図</td><td>配布例は横軸が支持度、縦軸が確信度、色がリフト。右上でもリフトが高いとは限らない。</td></tr>
+    <tr><td>棒グラフ</td><td>縦軸を途中から始めると差が大きく見えやすい。平均±標準偏差のエラーバーは、平均の信頼区間とは別。</td></tr>
+    <tr><td>尺度</td><td>名義：分類、順序：大小、間隔：差、比例：比。摂氏温度の差には意味があるが、20℃を10℃の2倍とは言わない。</td></tr>
+  </tbody></table>
+  <footer class="foot"><span>参照：第9回 PDF p.5–11, 27–28, 32–49、配布コード5・6</span><span class="folio">07 / 12</span></footer>
+</section>
+
+<section class="page" id="mean">
+  <div class="running"><b>データマイニング</b><span>第10回 統計の復習</span></div>
+  <p class="kicker">分散と標準誤差を区別する</p>
+  <h2>母平均を区間で推定する</h2>
+  <p>母比率を求める式では標準誤差にp̂が入った。母平均の推定では、知りたい量と、ぶれの表し方が変わる。まず母標準偏差σが既知かどうかを確認する。</p>
+  <table><thead><tr><th>求める量</th><th>講義で使う式・R</th></tr></thead><tbody>
+    <tr><td>母平均の点推定</td><td>標本平均 x̄＝観測値の合計/n。<code>mean(x)</code></td></tr>
+    <tr><td>母分散の不偏推定値</td><td>標本平均からの偏差の二乗の和/(n−1)。<code>var(x)</code></td></tr>
+    <tr><td>母平均の信頼区間（σ既知）</td><td>x̄ ± z×σ/√n。両側95%ならz＝1.96、99%なら講義の近似で2.58。</td></tr>
+  </tbody></table>
+  <p>標本 {2,4,6,8} では平均5、偏差平方和は9＋1＋1＋9＝20。不偏分散は20/(4−1)≈6.667。観測データの散らばりをnで割って記述する分散と区別する。</p>
+  <h3>32人の得点から母平均を求める</h3>
+  <p>平均63.75点、母標準偏差16点なら、標準誤差は16/√32≈2.828点。95%区間の半幅は1.96×2.828≈5.544なので、<b>58.206〜69.294点</b>。99%は半幅約7.297で、56.453〜71.047点になる。</p>
+  <pre>xbar &lt;- 63.75
+se &lt;- 16 / sqrt(32)
+xbar + c(-1, 1) * 1.96 * se
+xbar + c(-1, 1) * 2.58 * se</pre>
+  <div class="callout"><p><strong>σ既知という条件に注目</strong>　問題が母分散256を与えたらσ＝√256＝16。母分散が未知で標本の標準偏差しかないときは、この式の条件とは違う。正規母集団を仮定した小標本ではt分布を使う方法がある。</p></div>
+  <h3>もう一つのグラフの読み方</h3>
+  <p>y＝2<sup>x</sup>ならlog(y)＝x log 2。<code>plot(x, y, log="y")</code>では縦軸だけが対数になり、点は直線に並ぶ。縦軸で同じ間隔は、元の値の同じ差ではなく同じ倍率を表す。</p>
+  <footer class="foot"><span>参照：第10回 PDF p.6–10, 12–31, 37–38</span><span class="folio">08 / 12</span></footer>
+</section>
+
+<section class="page" id="cart">
+  <div class="running"><b>データマイニング</b><span>第10回 決定木</span></div>
+  <p class="kicker">予測をたどり、分割を計算する</p>
+  <h2>分割でどれだけ混ざりが減るか</h2>
+  <p>決定木を使う側は、<strong>根</strong>の条件から始めて<strong>枝</strong>をたどり、最後の<strong>葉</strong>で予測を読む。木を作る側は、どの条件で分ければ同じクラスが集まるかを選ぶ。</p>
+  <figure>
+    <svg class="diagram" viewBox="0 0 640 132" role="img" aria-label="親クラスA6件B4件を条件が真ならA4件B0件、偽ならA2件B4件に分ける">
+      <rect class="box" x="195" y="3" width="250" height="36" rx="3"/><text text-anchor="middle" x="320" y="25">根　A 6件、B 4件</text>
+      <path class="line" d="M320 39L167 84 M320 39L473 84"/>
+      <text x="178" y="59">条件が真</text><text x="397" y="59">条件が偽</text>
+      <rect class="box" x="54" y="85" width="226" height="42" rx="3"/><rect class="box" x="360" y="85" width="226" height="42" rx="3"/>
+      <text text-anchor="middle" x="167" y="112">A 4件、B 0件　→ A</text><text text-anchor="middle" x="473" y="112">A 2件、B 4件　→ B</text>
+    </svg>
+    <figcaption>この節点で止める分類木の例。次の分割がある場合は、葉に着くまで条件をさらにたどる。</figcaption>
+  </figure>
+  <div class="formula">ジニ不純度 G＝1−Σ pᵢ²　　pᵢ：節点内のクラスiの割合</div>
+  <ol>
+    <li>分割前は G＝1−(6/10)²−(4/10)²＝0.48。</li>
+    <li>左側はすべてAなのでG＝0。右側は G＝1−(2/6)²−(4/6)²＝4/9。</li>
+    <li>分割後は件数で重み付けする。4/10×0＋6/10×(4/9)≈0.267。</li>
+    <li>減少量は0.48−0.267≈0.213。各子がA3件・B2件になる候補は加重平均0.48で、減少量0。前者を選ぶ。</li>
+  </ol>
+  <p>子の大きさが違うとき、単純平均では、大きい子と小さい子を同じ重みで扱ってしまう。<b>子の件数÷親の件数</b>を各子に掛ける。</p>
+  <div class="callout"><p><strong>知識工学の復習</strong>　エントロピーもクラスの混ざりを測る。今回はジニ不純度を使う指定なので、式は <code>1−Σp²</code>。葉での予測と、分割を採用する指標を混同しない。</p></div>
+  <footer class="foot"><span>参照：第10回 PDF p.33–45、演習課題3。図は二分割の練習用に作成。</span><span class="folio">09 / 12</span></footer>
+</section>
+
+<section class="page" id="forest">
+  <div class="running"><b>データマイニング</b><span>第10回 集団学習</span></div>
+  <p class="kicker">枝刈りと公平な精度比較</p>
+  <h2>木を小さくするか、複数本を組み合わせるか</h2>
+  <p>深い木が学習データをほぼ完璧に分類しても、次のデータで当たるとは限らない。<strong>枝刈り</strong>は、細かすぎる枝を減らして汎化を狙う。講義では<code>plotcp()</code>の交差検証誤差から候補を探す。Glassの例の値をWiFiへそのまま使わない。</p>
+  <pre>fit &lt;- rpart::rpart(Type ~ ., data=glass, method="class")
+rpart::plotcp(fit)
+small &lt;- rpart::prune(fit, cp=0.05)  # Glassの例で調べる候補</pre>
+  <h3>ランダムフォレストには二つのランダム化がある</h3>
+  <figure><div class="flow">
+    <div class="node"><b>木ごとに行を選ぶ</b>学習行を復元抽出。重複して入る行もある。</div>
+    <div class="node"><b>節点ごとに列を選ぶ</b>候補の説明変数をランダムに絞ってから分割。</div>
+    <div class="node"><b>予測をまとめる</b>分類は多数決、回帰は平均。</div>
+  </div><figcaption>同じ木を何本複製しても出力は変わらない。異なる木を作り、組み合わせる。</figcaption></figure>
+  <h3>ワイン178件で比較する</h3>
+  <p>講義のCSVはV1〜V13が説明変数、<code>y</code>がクラス（実ファイルでは14列目）。学習128件、テスト50件に分ける。43件当たれば正解率は43÷50＝0.86。同じ試行ではすべての木の本数・モデルに同じ分割を用いる。</p>
+  <pre>ix &lt;- sample(seq_len(nrow(wine)), 50)
+train &lt;- wine[-ix, ]; test &lt;- wine[ix, ]
+fit &lt;- randomForest::randomForest(
+  y ~ ., data=transform(train, y=factor(y)), ntree=25)
+mean(predict(fit, test) == test$y)</pre>
+  <div class="callout"><p><strong>比較の落とし穴</strong>　分類の正解を学習の入力列へ入れない。モデル選びには学習側の検証を使う。テスト結果で何度も設定を調整すると、最後の正解率が甘く見積もられる。分割を変えた繰り返しでは平均と標準偏差を両方見る。</p></div>
+  <footer class="foot"><span>参照：第10回 PDF p.46–76、演習課題4–7・配布コード4–7、wine.csv列名</span><span class="folio">10 / 12</span></footer>
+</section>
+
+<section class="page preview" id="preview">
+  <div class="running"><b>データマイニング</b><span>予習・講義資料未確認</span></div>
+  <p class="kicker">授業予定の第11〜12回</p>
+  <h2>境界の余裕とデータの近さ</h2>
+  <p>以下は授業予定にある項目を読むための導入。講義で扱う細部と期末範囲は、配布後の資料で確認する。</p>
+  <h3>第11回の予習　サポートベクターマシン（SVM）</h3>
+  <p>二つの集団を分ける直線は一本とは限らない。SVMは、境界とそれに最も近い観測との間の余裕（<strong>マージン</strong>）を考えて分類境界を学ぶ。境界を支える点がサポートベクトル。線形に分けにくい場合は、誤分類などへの罰則を含めたり、カーネルで非線形の分類境界を扱ったりする。</p>
+  <figure>
+    <svg class="diagram" viewBox="0 0 640 142" role="img" aria-label="丸印の左クラスと四角印の右クラスの間に境界とマージンを表示">
+      <path class="line" d="M320 8V110"/><path class="gridline" stroke-dasharray="4 4" d="M242 8V110 M396 8V110"/>
+      <circle class="tone" cx="102" cy="28" r="6"/><circle class="tone" cx="159" cy="55" r="6"/><circle class="tone" cx="119" cy="90" r="6"/><circle class="tone" cx="242" cy="68" r="6"/>
+      <rect class="contrast" x="390" y="42" width="12" height="12"/><rect class="contrast" x="447" y="32" width="12" height="12"/><rect class="contrast" x="501" y="71" width="12" height="12"/><rect class="contrast" x="463" y="94" width="12" height="12"/>
+      <path class="line" d="M243 92H320 M243 88v8 M320 88v8"/>
+      <text text-anchor="middle" x="282" y="115">余裕</text><text text-anchor="middle" x="320" y="139">境界</text>
+    </svg>
+    <figcaption>一次元方向に離れた二クラスを二次元で描いたイメージ。境界と近い点が余裕を決める。<a href="https://doi.org/10.1007/BF00994018">Cortes &amp; Vapnikの原論文</a></figcaption>
+  </figure>
+  <h3>第12回の予習　距離と自己組織化マップ（SOM）</h3>
+  <p>(1,2)と(4,6)の差は(3,4)。ユークリッド距離は√(3²＋4²)＝5、マンハッタン距離は |3|＋|4|＝7。距離を使う場合、測定単位が違う列が結果を支配しないか確認する。</p>
+  <figure><div class="flow">
+    <div class="node"><b>入力を一つ選ぶ</b>多次元の観測x</div>
+    <div class="node"><b>最も近いユニット</b>格子の各代表ベクトルと距離を比べる</div>
+    <div class="node"><b>近傍ごと更新</b>勝者と近いユニットをxに近づける</div>
+  </div><figcaption>繰り返すと、似た観測が格子上で近い場所に対応しやすくなる。<a href="https://www.cs.cmu.edu/~bhiksha/courses/deeplearning/Fall.2016/pdfs/kohonen.SOM.pdf">Kohonenの原論文</a></figcaption></figure>
+  <p>SVMは正解ラベルを使う分類の方法。SOMは通常、正解ラベルなしで多次元データの構造を可視化する方法。両者は目指す出力が違う。</p>
+  <footer class="foot"><span>予定の出典：第10回 PDF p.3。距離の復習：第3回 PDF p.25–30。</span><span class="folio">11 / 12</span></footer>
+</section>
+
+<section class="page" id="practice">
+  <div class="running"><b>データマイニング</b><span>確認問題</span></div>
+  <p class="kicker">本編の復習</p>
+  <h2>式を使う前に分母を決める</h2>
+  <ol class="practice">
+    <li><b>母比率</b>　20人中4人が番組を見た。点推定と、講義の式による95%信頼区間を求める。</li>
+    <li><b>AIC</b>　同じデータのモデルAは ln L＝−40、k＝4、Bは ln L＝−38、k＝7。どちらを選ぶか。</li>
+    <li><b>相関ルール</b>　全100件、Aを含む20件、Bを含む50件、両方15件。A⇒Bの支持度、確信度、リフトを求める。</li>
+    <li><b>決定木</b>　親はA6件・B4件。左はA4件・B0件、右はA2件・B4件。分割後の加重ジニ不純度を求める。</li>
+    <li><b>評価</b>　テスト50件で42件正解。正解率はいくつか。分割を変えず、決定木とフォレストを比べる理由は何か。</li>
+  </ol>
+  <h3>解答と見直すページ</h3>
+  <table class="tight"><thead><tr><th>問</th><th>解答の筋道</th><th>参照</th></tr></thead><tbody>
+    <tr><td>01</td><td>p̂＝0.20。0.20±1.96√(0.20×0.80/20)なので約0.0247〜0.3753。少数標本なので講義式の近似値。</td><td>p. 3</td></tr>
+    <tr><td>02</td><td>Aは80＋8＝88、Bは76＋14＝90。小さいAを選ぶ。</td><td>p. 4</td></tr>
+    <tr><td>03</td><td>支持度＝15/100＝0.15、確信度＝15/20＝0.75、リフト＝0.75/0.50＝1.50。</td><td>p. 6</td></tr>
+    <tr><td>04</td><td>4/10×0＋6/10×{1−(2/6)²−(4/6)²}≈0.267。</td><td>p. 9</td></tr>
+    <tr><td>05</td><td>42/50＝0.84。同じデータで比較すれば、正解率の差とテストの難しさの差を混同しにくい。</td><td>p. 10</td></tr>
+  </tbody></table>
+  <div class="callout"><p>条件を変えたとき、何が変わらないかも確認する。相関ルールの向きを逆にしても支持度は同じ。信頼区間の人数を4倍にしても、標本比率が同じなら推定の中心は同じ。</p></div>
+  <p class="small">さらに解く：<a href="https://shosipaniti.github.io/benkyouuuuuu/">学習サイト</a> → 後期 → 「データマイニング 期末 予想問題」「データマイニング 小テスト3」。</p>
+  <footer class="foot"><span>出典：データマイニングの講義PDFと演習（第8〜10回中心）。練習問題と図は学習用に再構成。</span><span class="folio">12 / 12</span></footer>
+</section>
+</main>
+</body></html>

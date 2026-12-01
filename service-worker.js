@@ -1,8 +1,12 @@
-const CACHE_NAME = "keizai-quiz-v86";
+const CACHE_NAME = "keizai-quiz-v87";
 const ASSETS = [
   "./",
   "./index.html",
   "./study-quiz-site.html",
+  "./textbooks/database.html",
+  "./textbooks/data-mining.html",
+  "./textbooks/book.css",
+  "./textbooks/reader.js",
   "./styles.css",
   "./app.js",
   "./questions.js",
@@ -87,6 +91,8 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  // Leave PDFs to the browser so its viewer can use native byte-range requests.
+  if (/\/textbooks\/[^/]+\.pdf$/.test(new URL(event.request.url).pathname)) return;
 
   const shouldRefresh =
     event.request.mode === "navigate" ||

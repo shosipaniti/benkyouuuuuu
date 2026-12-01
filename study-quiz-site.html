@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <script>
       if (window.location.pathname.endsWith("study-quiz-site.html")) {
-        window.history.replaceState(null, "", "./");
+        window.history.replaceState(null, "", `./${window.location.hash}`);
       }
     </script>
     <title>汎用学習クイズ</title>
@@ -124,7 +124,7 @@
         white-space: nowrap;
       }
 
-      main {
+      .study-workspace {
         display: grid;
         grid-template-columns: minmax(172px, 220px) 1fr;
         gap: 16px;
@@ -147,8 +147,125 @@
         outline-offset: 3px;
       }
 
-      main > section {
+      .study-workspace > section {
         min-width: 0;
+      }
+
+      .study-tabs {
+        display: flex;
+        gap: 16px;
+        padding: 0 clamp(14px, 4vw, 38px);
+        margin-top: 12px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .study-tabs button {
+        background: none;
+        border: 0;
+        border-radius: 0;
+        border-bottom: 3px solid transparent;
+        box-shadow: none;
+        color: var(--muted);
+        min-height: 44px;
+        padding: 0 10px;
+      }
+
+      .study-tabs [aria-selected="true"] {
+        border-bottom-color: var(--accent);
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      .study-tabs button:hover {
+        box-shadow: none;
+      }
+
+      .study-tabs button[aria-selected="false"]:hover {
+        border-bottom-color: transparent;
+        color: var(--accent);
+      }
+
+      .study-tabs button:focus-visible,
+      .textbook-actions a:focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+      }
+
+      .study-tabs[hidden],
+      .study-workspace[hidden] {
+        display: none;
+      }
+
+      .textbook-library {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 22px clamp(14px, 4vw, 38px) 42px;
+      }
+
+      .textbook-library h2 {
+        margin: 0 0 14px;
+        font-size: 1.35rem;
+      }
+
+      .textbook-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .textbook-item {
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+        padding: 15px;
+        min-width: 0;
+      }
+
+      .textbook-item h3 {
+        margin: 0;
+        font-size: 1.1rem;
+      }
+
+      .textbook-item p {
+        margin: 5px 0 11px;
+        color: var(--muted);
+        font-size: .88rem;
+      }
+
+      .textbook-item p span {
+        white-space: nowrap;
+      }
+
+      .textbook-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: auto;
+      }
+
+      .textbook-actions a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 4px 11px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        color: var(--accent);
+        font-size: .88rem;
+        text-decoration: none;
+      }
+
+      .textbook-actions .primary {
+        border-color: var(--accent);
+        color: #fff;
+        font-weight: 700;
+      }
+
+      .textbook-actions a:hover {
+        text-decoration: underline;
       }
 
       aside,
@@ -872,7 +989,7 @@
           flex-direction: column;
         }
 
-        main {
+        .study-workspace {
           grid-template-columns: 1fr;
         }
 
@@ -943,6 +1060,12 @@
           grid-template-columns: 1fr;
         }
       }
+
+      @media (max-width: 560px) {
+        .textbook-list {
+          grid-template-columns: 1fr;
+        }
+      }
     </style>
   </head>
   <body>
@@ -964,6 +1087,11 @@
     </div>
 
     <main id="semesterPanel" role="tabpanel" aria-labelledby="secondSemesterTab">
+      <div id="studyTabs" class="study-tabs" role="tablist" aria-label="後期の学習内容" hidden>
+        <button id="questionsTab" type="button" role="tab" aria-selected="true" aria-controls="questionsPanel">問題</button>
+        <button id="textbooksTab" type="button" role="tab" aria-selected="false" aria-controls="textbooksPanel" tabindex="-1">教科書</button>
+      </div>
+      <div id="questionsPanel" class="study-workspace">
       <aside aria-label="詳細フィルター">
         <details id="filterDetails" class="detail-filters">
           <summary>詳細フィルタ</summary>
@@ -1114,6 +1242,28 @@
           </details>
         </section>
       </section>
+      </div>
+      <section id="textbooksPanel" class="textbook-library" role="tabpanel" aria-labelledby="textbooksTab" hidden>
+        <h2>後期の教科書</h2>
+        <div class="textbook-list">
+          <article class="textbook-item" aria-labelledby="databaseTextbookTitle">
+            <h3 id="databaseTextbookTitle">データベース工学</h3>
+            <p>関数従属性、正規化、ビュー、SQL、<span>ER図</span></p>
+            <div class="textbook-actions">
+              <a class="primary" href="textbooks/database.html" aria-label="データベース工学の教科書を読む">本文を読む</a>
+              <a href="textbooks/database.pdf" aria-label="データベース工学の印刷用PDFを開く">PDF（10ページ）</a>
+            </div>
+          </article>
+          <article class="textbook-item" aria-labelledby="miningTextbookTitle">
+            <h3 id="miningTextbookTitle">データマイニング</h3>
+            <p>信頼区間、AIC、相関ルール、決定木、ランダムフォレスト</p>
+            <div class="textbook-actions">
+              <a class="primary" href="textbooks/data-mining.html" aria-label="データマイニングの教科書を読む">本文を読む</a>
+              <a href="textbooks/data-mining.pdf" aria-label="データマイニングの印刷用PDFを開く">PDF（12ページ）</a>
+            </div>
+          </article>
+        </div>
+      </section>
     </main>
 
     <script src="questions.js"></script>
@@ -1191,7 +1341,9 @@
       let allQuestions = visibleQuestions(applyQuestionEdits([...builtInQuestions, ...importedQuestions]));
       let validationIssues = validate(allQuestions);
       let semesterActiveSets = loadSemesterActiveSets();
-      const initialSemester = loadSemester();
+      const textbooksHash = "#textbooks";
+      const textbookResumeKey = "study-quiz-textbook-resume-v1";
+      const initialSemester = location.hash === textbooksHash ? "second" : loadSemester();
 
       const state = {
         semester: initialSemester,
@@ -1225,6 +1377,11 @@
         firstSemesterTab: document.getElementById("firstSemesterTab"),
         secondSemesterTab: document.getElementById("secondSemesterTab"),
         semesterPanel: document.getElementById("semesterPanel"),
+        studyTabs: document.getElementById("studyTabs"),
+        questionsTab: document.getElementById("questionsTab"),
+        textbooksTab: document.getElementById("textbooksTab"),
+        questionsPanel: document.getElementById("questionsPanel"),
+        textbooksPanel: document.getElementById("textbooksPanel"),
         totalCount: document.getElementById("totalCount"),
         knownCount: document.getElementById("knownCount"),
         reviewCount: document.getElementById("reviewCount"),
@@ -2384,6 +2541,11 @@
 
       function selectSemester(semester) {
         if (state.semester === semester) return;
+        if (semester === "first" && location.hash === textbooksHash) {
+          const url = new URL(location.href);
+          url.hash = "";
+          history.replaceState(null, "", url);
+        }
         saveActiveSet();
         const wasChoosing = state.setChooserOpen;
         state.semester = semester;
@@ -2415,6 +2577,58 @@
           tab.tabIndex = selected ? 0 : -1;
           if (selected) el.semesterPanel.setAttribute("aria-labelledby", tab.id);
         });
+        renderStudyTabs();
+      }
+
+      function studyingTextbooks() {
+        return state.semester === "second" && location.hash === textbooksHash;
+      }
+
+      function renderStudyTabs() {
+        const second = state.semester === "second";
+        const textbooks = studyingTextbooks();
+        el.studyTabs.hidden = !second;
+        el.textbooksPanel.hidden = !textbooks;
+        el.questionsPanel.hidden = textbooks;
+        if (second) {
+          el.questionsPanel.setAttribute("role", "tabpanel");
+          el.questionsPanel.setAttribute("aria-labelledby", el.questionsTab.id);
+        } else {
+          el.questionsPanel.removeAttribute("role");
+          el.questionsPanel.removeAttribute("aria-labelledby");
+        }
+        el.questionsTab.setAttribute("aria-selected", String(!textbooks));
+        el.questionsTab.tabIndex = textbooks ? -1 : 0;
+        el.textbooksTab.setAttribute("aria-selected", String(textbooks));
+        el.textbooksTab.tabIndex = textbooks ? 0 : -1;
+      }
+
+      function selectStudyView(textbooks) {
+        if (state.semester !== "second" || textbooks === studyingTextbooks()) return;
+        if (textbooks) {
+          try {
+            sessionStorage.setItem(textbookResumeKey, JSON.stringify({
+              activeSet: state.activeSet, chooser: state.setChooserOpen,
+              question: filtered()[state.index]?.id, mode: state.mode
+            }));
+          } catch {}
+        }
+        const url = new URL(location.href);
+        url.hash = textbooks ? textbooksHash : "";
+        history.pushState(null, "", url);
+        renderStudyTabs();
+      }
+
+      function restoreTextbookPosition() {
+        if (!studyingTextbooks()) return;
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(textbookResumeKey));
+          if (!saved || saved.activeSet !== state.activeSet) return;
+          state.setChooserOpen = saved.chooser || !state.activeSet;
+          if (saved.mode === "list") state.mode = "list";
+          const index = filtered().findIndex((question) => question.id === saved.question);
+          if (index !== -1) state.index = index;
+        } catch {}
       }
 
       function archiveLearningSet(category) {
@@ -3492,6 +3706,20 @@
       });
       el.quizMode.addEventListener("click", () => updateFilter("mode", "quiz"));
       el.listMode.addEventListener("click", () => updateFilter("mode", "list"));
+      el.questionsTab.addEventListener("click", () => selectStudyView(false));
+      el.textbooksTab.addEventListener("click", () => selectStudyView(true));
+      el.studyTabs.addEventListener("keydown", (event) => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const textbooks = event.key === "End" || (event.key !== "Home" && !studyingTextbooks());
+        selectStudyView(textbooks);
+        (textbooks ? el.textbooksTab : el.questionsTab).focus();
+      });
+      window.addEventListener("hashchange", () => {
+        if (location.hash === textbooksHash && state.semester !== "second") selectSemester("second");
+        else renderStudyTabs();
+      });
       el.shuffleButton.addEventListener("click", () => {
         state.order = state.order.map((value) => [Math.random(), value]).sort((a, b) => a[0] - b[0]).map((pair) => pair[1]);
         state.index = 0;
@@ -3510,7 +3738,7 @@
       el.reviewButton.addEventListener("click", () => mark("review"));
 
       document.addEventListener("keydown", (event) => {
-        if (state.mode !== "quiz" || state.setChooserOpen || !state.activeSet) return;
+        if (studyingTextbooks() || state.mode !== "quiz" || state.setChooserOpen || !state.activeSet) return;
         if (event.target.matches("input, textarea, select, [contenteditable='true']")) return;
         if (event.key === "ArrowLeft") {
           event.preventDefault();
@@ -3527,6 +3755,7 @@
       }
 
       applyCategoryOrderToQuestions();
+      restoreTextbookPosition();
       render();
     </script>
   </body>

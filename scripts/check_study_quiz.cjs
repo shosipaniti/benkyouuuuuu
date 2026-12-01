@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 
 const root = path.resolve(__dirname, "..");
-const mimeTypes = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
+const mimeTypes = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".pdf": "application/pdf", ".webmanifest": "application/manifest+json" };
 
 async function startSet(page, name) {
   await page.locator("#setList .set-card").filter({ has: page.getByRole("heading", { name, exact: true }) })
@@ -193,6 +193,78 @@ async function checkOrderedSets(page, context, sets) {
   }
 }
 
+async function checkTextbooks(browser, url) {
+  const context = await browser.newContext({ viewport: { width: 320, height: 740 }, hasTouch: true, isMobile: true });
+  try {
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(url);
+    const textbooks = page.getByRole("tab", { name: "教科書", exact: true });
+    const questions = page.getByRole("tab", { name: "問題", exact: true });
+    const library = page.locator("#textbooksPanel");
+    await page.locator("#firstSemesterTab").click();
+    assert.equal(await textbooks.count(), 0);
+    await page.goto(url + "#textbooks");
+    await library.waitFor({ state: "visible" });
+    assert.equal(await page.locator("#secondSemesterTab").getAttribute("aria-selected"), "true");
+    assert.equal(await textbooks.getAttribute("aria-selected"), "true");
+    assert.equal(await page.locator("#questionsPanel").isVisible(), false);
+    await textbooks.press("Home");
+    assert.equal(await questions.evaluate((button) => button === document.activeElement), true);
+    await startSet(page, "データベース 小テスト3");
+    await page.locator("#nextButton").click();
+    const oldPrompt = await page.locator("#prompt").innerText();
+    await questions.press("End");
+    assert.equal(await textbooks.evaluate((button) => button === document.activeElement), true);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.screenshot({ path: path.join(root, "output/textbook-library-mobile.png"), fullPage: true });
+
+    for (const [subject, file, pageCount, chapter] of [
+      ["データベース工学", "database", 10, "#design"],
+      ["データマイニング", "data-mining", 12, "#cart"]
+    ]) {
+      const book = library.getByRole("article", { name: subject, exact: true });
+      const pdf = await page.request.get(new URL(await book.getByRole("link", { name: /印刷用PDF/ }).getAttribute("href"), url).href);
+      assert.equal(pdf.status(), 200);
+      assert.match(pdf.headers()["content-type"], /^application\/pdf/);
+      assert.equal((await pdf.body()).subarray(0, 5).toString(), "%PDF-");
+
+      await book.getByRole("link", { name: /教科書を読む/ }).click();
+      assert(page.url().endsWith(`/textbooks/${file}.html`));
+      assert.equal(await page.locator("h1").innerText(), subject);
+      assert.equal(await page.locator("main .page").count(), pageCount);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, subject);
+      await page.locator(`nav.contents a[href="${chapter}"]`).click();
+      assert.equal(new URL(page.url()).hash, chapter);
+      await page.screenshot({ path: path.join(root, `output/textbook-${file}-mobile.png`) });
+      const zoom = page.locator(chapter).getByRole("button", { name: "図を拡大", exact: true });
+      await zoom.tap();
+      assert.equal(await page.locator(chapter + " .diagram-frame").evaluate((frame) => frame.scrollWidth > frame.clientWidth), true);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await page.locator(chapter).getByRole("button", { name: "図を縮小", exact: true }).tap();
+      await page.getByRole("link", { name: "← 教科書", exact: true }).click();
+      await library.waitFor({ state: "visible" });
+      assert.equal(await textbooks.getAttribute("aria-selected"), "true");
+      await questions.click();
+      assert.equal(await page.locator("#prompt").innerText(), oldPrompt);
+      await textbooks.click();
+    }
+
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    await context.setOffline(true);
+    await page.reload();
+    await library.waitFor({ state: "visible" });
+    await library.getByRole("link", { name: "データマイニングの教科書を読む", exact: true }).click();
+    await page.getByRole("heading", { name: "データマイニング", exact: true }).waitFor();
+    assert.equal(await page.locator("#cart").getByRole("button", { name: "図を拡大", exact: true }).count(), 1);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".reader-nav")).position), "sticky");
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+}
+
 async function run() {
   const source = await fs.readFile(path.join(root, "study-quiz-site.html"), "utf8");
   for (const match of source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) new vm.Script(match[1]);
@@ -258,6 +330,11 @@ async function run() {
   let browser;
   try {
     browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || "chrome" });
+    if (process.argv.includes("--textbooks")) {
+      await checkTextbooks(browser, url);
+      console.log("PASS: second-semester textbook tab, both books and PDFs, mobile layout, position restoration and offline reader");
+      return;
+    }
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
     page.setDefaultTimeout(Number(process.env.PLAYWRIGHT_TIMEOUT_MS) || 5000);
@@ -746,6 +823,7 @@ async function run() {
     assert.equal(await legacyPage.locator("#prompt").innerText(), "保存していたFD問題文");
     assert.equal(await legacyPage.evaluate(() => state.progress[filtered()[0].id]), "review");
     await checkOrderedSets(page, context, [...databaseFinalSets, ...miningFinalSets]);
+    await checkTextbooks(browser, url);
     assert.deepEqual(errors, []);
     console.log("PASS: 12 second-semester sets, including 47 mining final, 19 mining quiz 3, 43 database final and 12 database quiz 3 answers, ordered sets, progress isolation, guide defaults, keyboard navigation, source references, written-answer reveal, matching, semester isolation, filters, edits, deletion, archive/restore, import, mobile layout and offline reloads.");
   } finally {
