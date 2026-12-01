@@ -27,3 +27,16 @@ document.querySelectorAll("figure > svg.diagram").forEach((diagram, index) => {
     }
   });
 });
+
+const bookId = document.body.dataset.textbook;
+const chapters = window.TEXTBOOK_CHAPTERS?.[bookId]?.chapters;
+for (const section of document.querySelectorAll("main .page[id]")) {
+  const chapter = chapters?.[section.id];
+  if (!chapter) continue;
+  const link = document.createElement("a");
+  link.className = "chapter-practice-link";
+  link.href = `../#chapter-practice/${bookId}/${section.id}`;
+  const label = section.classList.contains("preview") ? "予習問題を解く" : "この章の問題を解く";
+  link.textContent = `${label} →`;
+  section.querySelector(".foot").before(link);
+}

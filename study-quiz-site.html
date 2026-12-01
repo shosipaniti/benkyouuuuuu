@@ -151,6 +151,47 @@
         min-width: 0;
       }
 
+      .study-workspace.is-chapter-practice {
+        grid-template-columns: minmax(0, 1fr);
+        max-width: 860px;
+        margin-inline: auto;
+      }
+
+      .is-chapter-practice > aside,
+      .is-chapter-practice :is(#setChooser, #activeSetBar, #mainToolbar, #listView, #importPanel) {
+        display: none;
+      }
+
+      .chapter-practice-bar {
+        margin-bottom: 14px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .chapter-practice-bar h2 {
+        margin: 0;
+        font-size: 1.22rem;
+        line-height: 1.45;
+      }
+
+      .chapter-return {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        margin-top: 8px;
+        padding: 4px 9px;
+        border: 1px solid currentColor;
+        border-radius: 6px;
+        color: var(--accent);
+        font-size: .88rem;
+        font-weight: 700;
+        text-decoration: none;
+      }
+
+      .chapter-return:hover {
+        text-decoration: underline;
+      }
+
       .study-tabs {
         display: flex;
         gap: 16px;
@@ -1162,6 +1203,12 @@
           <button id="shuffleButton" type="button">シャッフル</button>
         </div>
 
+        <section id="chapterPracticeBar" class="chapter-practice-bar" aria-labelledby="chapterPracticeTitle" hidden>
+          <p id="chapterPracticeSubject" class="filter-title"></p>
+          <h2 id="chapterPracticeTitle"></h2>
+          <a id="chapterPracticeReturn" class="chapter-return">← 教科書の章に戻る</a>
+        </section>
+
         <section id="quizView">
           <article id="quizCard" class="quiz-card">
             <div id="meta" class="meta"></div>
@@ -1284,6 +1331,7 @@
     <script src="audio_engineering_guides.js"></script>
     <script src="second_semester_guides.js"></script>
     <script src="physics_guides.js"></script>
+    <script src="textbooks/chapter-practice.js"></script>
     <script>
       const supportedTypes = ["single", "multiple", "matching", "text", "free"];
       const typeLabels = { single: "選択", multiple: "複数選択", matching: "対応", text: "入力", free: "自由記述" };
@@ -1310,6 +1358,7 @@
       defaultCategoryLabels["data-mining-prediction"] = "データマイニング 予想問題";
       defaultCategoryLabels["data-mining-final-prediction"] = "データマイニング 期末 予想問題";
       defaultCategoryLabels["data-mining-compact"] = "データマイニング 要点30問";
+      defaultCategoryLabels["textbook-practice"] = "教科書の練習";
       defaultCategoryLabels["physics-advanced"] = "物理の世界と先端技術 講義内課題";
       defaultCategoryLabels["physics-quiz3"] = "物理の世界と先端技術 小テスト3回目";
       const secondSemesterCategories = ["database-quiz", "database-prediction", "database-final-prediction", "database-quiz3", "database-fd-practice", "data-mining-quiz", "data-mining-quiz3", "data-mining-compact", "data-mining-prediction", "data-mining-final-prediction", "physics-advanced", "physics-quiz3"];
@@ -1343,10 +1392,13 @@
       let semesterActiveSets = loadSemesterActiveSets();
       const textbooksHash = "#textbooks";
       const textbookResumeKey = "study-quiz-textbook-resume-v1";
-      const initialSemester = location.hash === textbooksHash ? "second" : loadSemester();
+      const initialChapter = chapterPracticeFromHash();
+      const initialSemester = location.hash === textbooksHash || initialChapter ? "second" : loadSemester();
+      const textbookSupplements = normalize(window.TEXTBOOK_SUPPLEMENT_QUESTIONS || [], "textbook-practice");
 
       const state = {
         semester: initialSemester,
+        chapterPractice: initialChapter,
         activeSet: initialActiveSet(initialSemester),
         setChooserOpen: false,
         category: "all",
@@ -1382,6 +1434,10 @@
         textbooksTab: document.getElementById("textbooksTab"),
         questionsPanel: document.getElementById("questionsPanel"),
         textbooksPanel: document.getElementById("textbooksPanel"),
+        chapterPracticeBar: document.getElementById("chapterPracticeBar"),
+        chapterPracticeSubject: document.getElementById("chapterPracticeSubject"),
+        chapterPracticeTitle: document.getElementById("chapterPracticeTitle"),
+        chapterPracticeReturn: document.getElementById("chapterPracticeReturn"),
         totalCount: document.getElementById("totalCount"),
         knownCount: document.getElementById("knownCount"),
         reviewCount: document.getElementById("reviewCount"),
@@ -2428,6 +2484,11 @@
       }
 
       function filtered() {
+        if (state.chapterPractice) {
+          return state.chapterPractice.questions
+            .map((id) => allQuestions.find((question) => question.id === id) || textbookSupplements.find((question) => question.id === id))
+            .filter(Boolean);
+        }
         const query = state.query.trim().toLowerCase();
         if (!state.activeSet) return [];
         return state.order
@@ -2540,11 +2601,19 @@
       }
 
       function selectSemester(semester) {
-        if (state.semester === semester) return;
-        if (semester === "first" && location.hash === textbooksHash) {
+        const leavingChapter = Boolean(state.chapterPractice);
+        if (state.semester === semester && !leavingChapter) return;
+        if (leavingChapter || (semester === "first" && location.hash === textbooksHash)) {
           const url = new URL(location.href);
           url.hash = "";
           history.replaceState(null, "", url);
+        }
+        state.chapterPractice = null;
+        if (state.semester === semester) {
+          state.index = 0;
+          restoreTextbookPosition(true);
+          render();
+          return;
         }
         saveActiveSet();
         const wasChoosing = state.setChooserOpen;
@@ -2584,8 +2653,18 @@
         return state.semester === "second" && location.hash === textbooksHash;
       }
 
+      function chapterPracticeFromHash() {
+        const route = location.hash.match(/^#chapter-practice\/(database|data-mining)\/([a-z-]+)$/);
+        if (!route) return null;
+        const [, bookId, chapterId] = route;
+        const book = window.TEXTBOOK_CHAPTERS?.[bookId];
+        if (!book || !Object.hasOwn(book.chapters, chapterId)) return null;
+        return { ...book.chapters[chapterId], key: `${bookId}/${chapterId}`, subject: book.title,
+          returnUrl: `textbooks/${bookId}.html#${chapterId}` };
+      }
+
       function renderStudyTabs() {
-        const second = state.semester === "second";
+        const second = state.semester === "second" && !state.chapterPractice;
         const textbooks = studyingTextbooks();
         el.studyTabs.hidden = !second;
         el.textbooksPanel.hidden = !textbooks;
@@ -2619,13 +2698,13 @@
         renderStudyTabs();
       }
 
-      function restoreTextbookPosition() {
-        if (!studyingTextbooks()) return;
+      function restoreTextbookPosition(fromChapter = false) {
+        if (!fromChapter && !studyingTextbooks()) return;
         try {
           const saved = JSON.parse(sessionStorage.getItem(textbookResumeKey));
           if (!saved || saved.activeSet !== state.activeSet) return;
           state.setChooserOpen = saved.chooser || !state.activeSet;
-          if (saved.mode === "list") state.mode = "list";
+          state.mode = saved.mode === "list" ? "list" : "quiz";
           const index = filtered().findIndex((question) => question.id === saved.question);
           if (index !== -1) state.index = index;
         } catch {}
@@ -3096,6 +3175,10 @@
         const question = items[state.index];
         const response = getResponse(question);
         const progress = state.progress[question.id] || "new";
+        if (state.chapterPractice) {
+          el.prevButton.disabled = state.index === 0;
+          el.nextButton.disabled = state.index === items.length - 1;
+        }
 
         el.meta.replaceChildren(
           pill(question.source),
@@ -3142,6 +3225,11 @@
           el.feedback.append(title, detail, answerBox, explanationBox);
           const guide = detailedGuide(question);
           if (guide) el.feedback.append(guide);
+          if (state.chapterPractice) {
+            const returnLink = el.chapterPracticeReturn.cloneNode(true);
+            returnLink.removeAttribute("id");
+            el.feedback.append(returnLink);
+          }
         }
 
         el.answer.className = "answer hidden";
@@ -3524,6 +3612,7 @@
       function move(delta) {
         const items = filtered();
         if (!items.length) return;
+        if (state.chapterPractice && (state.index + delta < 0 || state.index + delta >= items.length)) return;
         state.index = (state.index + delta + items.length) % items.length;
         state.revealed = false;
         state.editingId = "";
@@ -3547,6 +3636,18 @@
       function render() {
         const items = filtered();
         renderSemesterTabs();
+        const chapter = state.chapterPractice;
+        el.questionsPanel.classList.toggle("is-chapter-practice", Boolean(chapter));
+        el.chapterPracticeBar.hidden = !chapter;
+        if (chapter) {
+          el.chapterPracticeSubject.textContent = `${chapter.subject} / 章の練習`;
+          el.chapterPracticeTitle.textContent = chapter.title;
+          el.chapterPracticeReturn.href = chapter.returnUrl;
+          el.quizView.classList.remove("hidden");
+          renderStatus(items);
+          renderQuiz(items);
+          return;
+        }
         renderFilters();
         renderSetChooser();
         renderActiveSetBar(items);
@@ -3717,8 +3818,18 @@
         (textbooks ? el.textbooksTab : el.questionsTab).focus();
       });
       window.addEventListener("hashchange", () => {
-        if (location.hash === textbooksHash && state.semester !== "second") selectSemester("second");
-        else renderStudyTabs();
+        const chapter = chapterPracticeFromHash();
+        if ((chapter || location.hash === textbooksHash) && state.semester !== "second") selectSemester("second");
+        if (chapter?.key !== state.chapterPractice?.key) {
+          state.chapterPractice = chapter;
+          state.index = 0;
+          state.detailGuideOpen = false;
+          state.detailGuideQuestionId = "";
+          if (!chapter) restoreTextbookPosition(true);
+          render();
+        } else {
+          renderStudyTabs();
+        }
       });
       el.shuffleButton.addEventListener("click", () => {
         state.order = state.order.map((value) => [Math.random(), value]).sort((a, b) => a[0] - b[0]).map((pair) => pair[1]);
@@ -3738,7 +3849,7 @@
       el.reviewButton.addEventListener("click", () => mark("review"));
 
       document.addEventListener("keydown", (event) => {
-        if (studyingTextbooks() || state.mode !== "quiz" || state.setChooserOpen || !state.activeSet) return;
+        if (!state.chapterPractice && (studyingTextbooks() || state.mode !== "quiz" || state.setChooserOpen || !state.activeSet)) return;
         if (event.target.matches("input, textarea, select, [contenteditable='true']")) return;
         if (event.key === "ArrowLeft") {
           event.preventDefault();

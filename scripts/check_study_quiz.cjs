@@ -259,6 +259,68 @@ async function checkTextbooks(browser, url) {
     await page.getByRole("heading", { name: "データマイニング", exact: true }).waitFor();
     assert.equal(await page.locator("#cart").getByRole("button", { name: "図を拡大", exact: true }).count(), 1);
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".reader-nav")).position), "sticky");
+    await page.locator("#cart .chapter-practice-link").click();
+    await page.locator("#chapterPracticeTitle").waitFor({ state: "visible" });
+    assert.equal(await page.evaluate(() => filtered().length), 3);
+    await checkCurrentAnswer(page, await page.evaluate(() => filtered()[state.index]));
+    await page.locator("#feedback .chapter-return").click();
+    await page.locator("#cart .chapter-practice-link").waitFor({ state: "visible" });
+    assert.equal(new URL(page.url()).hash, "#cart");
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+}
+
+async function checkChapterPractice(browser, url) {
+  const context = await browser.newContext({ viewport: { width: 320, height: 740 }, hasTouch: true, isMobile: true });
+  try {
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(url);
+    await startSet(page, "データベース 小テスト3");
+    await page.locator("#nextButton").click();
+    const oldPrompt = await page.locator("#prompt").innerText();
+    await page.getByRole("tab", { name: "教科書", exact: true }).click();
+    const storage = await page.evaluate(() => [loadSemester(), loadSemesterActiveSets()]);
+    let tested = 0;
+
+    for (const [bookId, count] of [["database", 9], ["data-mining", 11]]) {
+      await page.goto(new URL(`textbooks/${bookId}.html`, url).href);
+      const chapters = await page.evaluate((id) => Object.entries(window.TEXTBOOK_CHAPTERS[id].chapters), bookId);
+      assert.equal(chapters.length, count);
+      assert.equal(await page.locator(".chapter-practice-link").count(), count);
+      for (const [chapterId, chapter] of chapters) {
+        await page.locator(`#${chapterId} .chapter-practice-link`).click();
+        assert.equal(new URL(page.url()).hash, `#chapter-practice/${bookId}/${chapterId}`);
+        assert.equal(await page.locator("#chapterPracticeTitle").innerText(), chapter.title);
+        assert.equal(await page.locator("#chapterPracticeReturn").getAttribute("href"), `textbooks/${bookId}.html#${chapterId}`);
+        assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.id)), chapter.questions);
+        for (const id of chapter.questions) {
+          const question = await page.evaluate(() => filtered()[state.index]);
+          assert.equal(question.id, id);
+          await checkCurrentAnswer(page, question);
+          assert((await page.locator("#feedback").innerText()).includes(question.slideReference), id);
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, id);
+          tested += 1;
+          if (id !== chapter.questions.at(-1)) await page.locator("#nextButton").click();
+        }
+        assert.equal(await page.locator("#nextButton").isDisabled(), true);
+        if (chapterId === "cart") {
+          await page.screenshot({ path: path.join(root, "output/textbook-chapter-practice-mobile.png") });
+        }
+        await page.locator("#feedback .chapter-return").click();
+        await page.locator(`#${chapterId} .chapter-practice-link`).waitFor({ state: "visible" });
+        assert.equal(new URL(page.url()).hash, `#${chapterId}`);
+      }
+    }
+
+    assert.equal(tested, 73);
+    await page.getByRole("link", { name: "← 教科書", exact: true }).click();
+    await page.getByRole("tab", { name: "問題", exact: true }).click();
+    assert.equal(await page.locator("#prompt").innerText(), oldPrompt);
+    assert.deepEqual(await page.evaluate(() => [loadSemester(), loadSemesterActiveSets()]), storage);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
@@ -332,7 +394,8 @@ async function run() {
     browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || "chrome" });
     if (process.argv.includes("--textbooks")) {
       await checkTextbooks(browser, url);
-      console.log("PASS: second-semester textbook tab, both books and PDFs, mobile layout, position restoration and offline reader");
+      await checkChapterPractice(browser, url);
+      console.log("PASS: both textbooks, mobile layout, 20 chapter links, 73 answers and references, chapter return, offline round trip");
       return;
     }
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -824,6 +887,7 @@ async function run() {
     assert.equal(await legacyPage.evaluate(() => state.progress[filtered()[0].id]), "review");
     await checkOrderedSets(page, context, [...databaseFinalSets, ...miningFinalSets]);
     await checkTextbooks(browser, url);
+    await checkChapterPractice(browser, url);
     assert.deepEqual(errors, []);
     console.log("PASS: 12 second-semester sets, including 47 mining final, 19 mining quiz 3, 43 database final and 12 database quiz 3 answers, ordered sets, progress isolation, guide defaults, keyboard navigation, source references, written-answer reveal, matching, semester isolation, filters, edits, deletion, archive/restore, import, mobile layout and offline reloads.");
   } finally {

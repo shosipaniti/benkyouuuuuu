@@ -76,6 +76,21 @@ li { margin-bottom: 1.1mm; padding-left: 1mm; }
 .diagram .contrast { fill: var(--secondary); stroke: var(--secondary); }
 .diagram .tone { fill: var(--accent); stroke: var(--accent); }
 .diagram-toggle { display: none; }
+.chapter-practice-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  margin: 2mm 0;
+  padding: 1mm 3mm;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  font-size: .94em;
+  font-weight: 700;
+  text-decoration: none;
+}
+.chapter-practice-link:hover { background: var(--tint); }
+.chapter-practice-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cover .running { margin-bottom: 16mm; }
 .cover .sub { margin: 3mm 0 7mm; font-size: 17pt; color: var(--accent); font-weight: 600; }
 .cover .scope { margin: 8mm 0 3mm; border-top: 2px solid var(--accent); padding-top: 3mm; }
@@ -92,8 +107,11 @@ li { margin-bottom: 1.1mm; padding-left: 1mm; }
 #practice table :is(th, td):last-child { white-space: nowrap; }
 @media print {
   html, body { background: white; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  .reader-nav { display: none; }
+  .reader-nav, .chapter-practice-link { display: none; }
   .page { margin: 0; width: 210mm; min-height: 297mm; }
+}
+@media screen and (min-width: 795px) {
+  .page:has(.chapter-practice-link) { padding-bottom: 27mm; }
 }
 @media screen and (max-width: 500px) {
   .flow { grid-auto-flow: row; }
