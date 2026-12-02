@@ -123,6 +123,8 @@ li { margin-bottom: 1.1mm; padding-left: 1mm; }
   .page { width: 100%; margin: 0 auto 5mm; min-height: auto; padding: 7mm 5mm 6mm; }
   .foot { position: static; margin-top: 6mm; }
   .pair { grid-template-columns: 1fr; gap: 0; }
+  .page p { margin-bottom: .75em; }
+  .page .foot { align-items: flex-start; }
   th, td { overflow-wrap: anywhere; }
   h1 { font-size: 28pt; }
   h2 { font-size: 21pt; }
