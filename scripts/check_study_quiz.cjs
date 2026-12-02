@@ -41,23 +41,23 @@ async function checkWrittenAnswers(page) {
   await page.evaluate(() => { state.index = filtered().findIndex((q) => q.type === "free"); render(); });
   const input = page.getByRole("textbox", { name: "回答", exact: true });
   await input.fill("一行目");
-  await input.press("Enter");
+  await input.press("Shift+Enter");
   await page.keyboard.insertText("二行目");
   assert.equal(await input.inputValue(), "一行目\n二行目");
   assert.equal(await page.locator("#feedback").isVisible(), false);
 
   await input.dispatchEvent("compositionstart");
-  await input.dispatchEvent("keydown", { key: "Enter", shiftKey: true });
+  await input.dispatchEvent("keydown", { key: "Enter" });
   assert.equal(await page.locator("#feedback").isVisible(), false);
   await input.evaluate((element) => new Promise((resolve) => {
     element.dispatchEvent(new CompositionEvent("compositionend"));
-    element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true }));
+    element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
     setTimeout(resolve, 0);
   }));
   assert.equal(await page.locator("#feedback").isVisible(), false);
-  await input.dispatchEvent("keydown", { key: "Enter", shiftKey: true, isComposing: true });
+  await input.dispatchEvent("keydown", { key: "Enter", isComposing: true });
   assert.equal(await page.locator("#feedback").isVisible(), false);
-  await input.press("Shift+Enter");
+  await input.press("Enter");
   assert((await page.locator("#feedback").innerText()).startsWith("模範解答"));
   assert.equal(await input.inputValue(), "一行目\n二行目");
 
@@ -66,10 +66,10 @@ async function checkWrittenAnswers(page) {
   await startSet(page, "データマイニング 予想問題");
   await page.evaluate(() => { state.index = filtered().findIndex((q) => q.topic === "実習得点を標準化"); render(); });
   await input.fill("0.84");
-  await input.press("Enter");
+  await input.press("Shift+Enter");
   assert.equal(await input.inputValue(), "0.84\n");
   assert.equal(await page.locator("#feedback").isVisible(), false);
-  await input.press("Shift+Enter");
+  await input.press("Enter");
   assert((await page.locator("#feedback").innerText()).startsWith("正解"));
   await input.fill("0.85");
   await page.locator("#answerButton").click();
@@ -471,7 +471,7 @@ async function run() {
     if (process.argv.includes("--written-answers")) {
       await checkWrittenAnswers(page);
       assert.deepEqual(errors, []);
-      console.log("PASS: multiline answers, Shift+Enter, IME guards, mobile layout and answer button");
+      console.log("PASS: Shift+Enter newline, Enter grading, IME guards, mobile layout and answer button");
       return;
     }
     if (process.argv.includes("--mining-final")) {
