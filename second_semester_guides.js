@@ -323,9 +323,17 @@
         section("設計案を比べる", ["教室が講座全体で固定なら講座に、各回で変わるなら開催回に置きます。『何に対して値が一つに決まるか』を確かめます。", "SQLite CLIでCSVを既存表へ入れる前に、列順とヘッダの有無を確認します。"])
       ], "解答では、主キーと外部キーに加えて『1行が何を表すか』と『その設計になる要件』まで説明します。")
   ];
-  const finalDefaults = { 8: "normalization", 9: "views", 10: "design-final" };
+  const finalDefaults = { 8: "normalization", 9: "views", 10: "design-final", 11: "advanced-normalization" };
+  const advancedNormalization = db("advanced-normalization", "第11回 高次正規形",
+    [{ lecture: 11, pages: [16, 20, 25, 33, 35, 36, 37, 38, 39, 40, 43, 47, 50, 51, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66] }],
+    "表を分けたあと、結合で元の行だけが戻るかを確かめます。第4正規形では独立した二つの一覧を、第5正規形では三つ以上の表が必要な分解も調べます。", [
+      section("設計の見直しとWebの3層｜p.16–40", ["最初に要件と多重度を確認します。多対多のつながりを設計から落としてしまうと、あとから正規化しても直せません。", "WebサーバはHTTP(S)を受け付けます。APサーバは処理と画面の組み立てを担当し、必要に応じてSQLをDBサーバに送ります。これは処理の役割分担で、外部・概念・内部の3層スキーマとは別です。"]),
+      steps("多値従属から4NFへ｜p.43–56", ["一人の社員が資格を2つ、扶養家族を2人持つとします。資格と家族が独立なら、同じ社員の下で組み合わせは2×2＝4行です。どれか一組が抜けてもよい業務ルールなら、独立とはいえません。", "社員IDを固定したときの資格の集合が、どの家族でも同じなら「社員ID ↠ 資格」です。社員IDだけで元表の行を一意に特定できなければ、この非自明なMVDにより4NFを満たしません。", "社員IDを両方に残して「社員と資格」「社員と扶養家族」に分けます。社員IDで結合すると必要な4行が戻ります。"]),
+      steps("結合従属と5NF｜p.57–62", ["録音表を「楽団と指揮者」「指揮者と曲」の二つに分けると、ある楽団が録音していない曲まで結び付くことがあります。", "「楽団と曲」の表も結合して元の表と一致するなら、そのデータは三表への結合従属を満たします。設計上は、どんな有効なデータでも一致するかを確認します。", "5NFでは、非自明な結合従属の分解先それぞれが元の表のスーパーキーを含むかを見ます。5NFなら4NFとBCNFも満たしますが、逆は成り立つとは限りません。"]),
+      steps("演習：注文と製品を照合する｜p.63–66", ["ordersを1行ずつ見て、製品IDがproductsにあるときだけ製品名を取り出します。P8は相手がいないので落ち、別注文のPC100は2件とも残ります。", "注文の数量は日付または製品IDだけでは決まりません。日付と製品IDの組が候補キーです。製品表では製品IDが候補キーです。", "キー制約以外にルールがないなら、キー以外による部分・推移従属や、独立した組み合わせを保証する従属はありません。演習の二表はどちらも2NFから5NFまで満たします。"], "SELECT p.name, o.quantity\nFROM orders o JOIN products p ON o.product_id = p.id;")
+    ], "列が複数あるだけで分解できるわけではありません。共通の列で結合し、元にはない行が増えないかを確かめます。");
   if (window.DATABASE_FINAL_PREDICTED_QUESTION_DATA) {
-    guides["database-final-prediction"] = guide("データベース工学 期末の要点", databaseFinalTabs, window.DATABASE_FINAL_PREDICTED_QUESTION_DATA, [], finalDefaults);
+    guides["database-final-prediction"] = guide("データベース工学 期末の要点", [...databaseFinalTabs, advancedNormalization], window.DATABASE_FINAL_PREDICTED_QUESTION_DATA, [], finalDefaults);
   }
   if (window.DATABASE_QUIZ3_QUESTION_DATA) {
     guides["database-quiz3"] = guide("データベース工学 小テスト3の要点", databaseFinalTabs, window.DATABASE_QUIZ3_QUESTION_DATA, [], finalDefaults);

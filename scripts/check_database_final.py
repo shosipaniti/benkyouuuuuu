@@ -1,4 +1,5 @@
 import argparse
+from itertools import product
 import json
 from pathlib import Path
 import sqlite3
@@ -32,6 +33,42 @@ INSERT INTO teachers VALUES (10,'講師A'), (20,'講師B');
 CREATE TABLE sessions(id INTEGER, teacher_id INTEGER);
 INSERT INTO sessions VALUES (1,10), (2,NULL), (3,20);
 """
+ORDER_PRODUCT_TABLES = """
+CREATE TABLE orders(ordered_on TEXT, product_id TEXT, quantity INTEGER);
+INSERT INTO orders VALUES
+ ('2021-04-10','P2',120), ('2021-04-15','P1',100),
+ ('2021-04-22','P4',50), ('2021-04-30','P8',80),
+ ('2021-04-06','P1',100), ('2021-04-08','P3',70);
+CREATE TABLE products(id TEXT PRIMARY KEY, name TEXT);
+INSERT INTO products VALUES
+ ('P1','PC'), ('P2','テレビ'), ('P3','掃除機'), ('P4','冷蔵庫'),
+ ('P5','エアコン'), ('P6','電話機'), ('P7','時計');
+"""
+
+
+def rejoin(rows, *columns):
+    projections = [{tuple(row[i] for i in group) for row in rows} for group in columns]
+    values = [sorted(set(items)) for items in zip(*rows)]
+    return {
+        row for row in product(*values)
+        if all(tuple(row[i] for i in group) in projection
+               for group, projection in zip(columns, projections))
+    }
+
+
+def check_lossless_examples():
+    independent = {(1, a, b) for a in ("SQL", "簿記") for b in ("あき", "ゆう")}
+    assert rejoin(independent, (0, 1), (0, 2)) == independent
+    paired = {("S", "ピアノ", "月曜"), ("S", "ギター", "木曜")}
+    assert rejoin(paired, (0, 1), (0, 2)) - paired == {
+        ("S", "ピアノ", "木曜"), ("S", "ギター", "月曜")
+    }
+    recordings = {("A", "X", 1), ("A", "X", 2), ("A", "Y", 1), ("B", "X", 2)}
+    assert rejoin(recordings, (0, 1), (1, 2)) - recordings == {("B", "X", 1)}
+    assert rejoin(recordings, (0, 1), (1, 2), (0, 2)) == recordings
+    orders = {("d1", "P1", 120), ("d1", "P2", 70), ("d2", "P1", 70), ("d2", "P2", 120)}
+    assert len({row[:2] for row in orders}) == len(orders)
+    assert len(rejoin(orders, (0, 1), (1, 2), (0, 2)) - orders) == 4
 
 
 def check_fd(db, question, relation, columns):
@@ -86,11 +123,19 @@ def main():
         assert quiz[9]["answer"] == "学番"
         for question in quiz + predictions:
             check = question.get("sqlite")
-            if not check or "sampleResult" in check:
+            if not check or "sampleResult" in check or check.get("fixture") == "orders-products":
                 continue
             rows = db.execute(check.get("query", question["answer"])).fetchall()
             expected = list(map(tuple, check["rows"])) if "rows" in check else [(int(question["answer"]),)]
             assert rows == expected, (question["id"], rows)
+
+    with sqlite3.connect(":memory:") as db:
+        db.executescript(ORDER_PRODUCT_TABLES)
+        check = next(q["sqlite"] for q in predictions if q.get("sqlite", {}).get("fixture") == "orders-products")
+        rows = db.execute(check["query"]).fetchall()
+        assert sorted(rows) == sorted(map(tuple, check["rows"])), rows
+
+    check_lossless_examples()
 
     with sqlite3.connect(args.sample_db.resolve().as_uri() + "?mode=ro", uri=True) as sample:
         for question in predictions:
@@ -109,7 +154,7 @@ def main():
                 cursor = db.execute(check.get("query", question["answer"]))
                 result = cursor.fetchone()[0] if "query" in check else len(cursor.fetchall())
                 assert result == check["sampleResult"], (question["id"], result)
-    print("PASS: quiz 3 functional dependencies, key and SQL; final prediction SQL on fixtures and sample.db")
+    print("PASS: quiz 3 functional dependencies, key and SQL; final SQL on fixtures and sample.db; MVD and JD examples")
 
 
 if __name__ == "__main__":

@@ -23,7 +23,7 @@
     </div>
     <figcaption>後期の設計問題で共通する三つの判断。</figcaption>
   </figure>
-  <p class="scope"><strong>収録範囲</strong>：第8〜10回の講義と演習が中心です。主キーやSQLの基礎はp. 2から確認できます。第11〜12回の予定項目はp. 9の予習で、試験範囲を示すものではありません。</p>
+  <p class="scope"><strong>収録範囲</strong>：第8〜11回の講義と演習。主キーやSQLの基礎はp. 2、第11回のWebと高次正規形はp. 9から確認できます。第12回は予習です。</p>
   <nav class="contents" aria-label="目次">
     <a href="#basics"><span>基礎　鍵とSQLを思い出す</span><span>02</span></a>
     <a href="#fd"><span>第8回　何が何を決めるか</span><span>03</span></a>
@@ -32,10 +32,13 @@
     <a href="#views"><span>第9回　ビューを作って検索する</span><span>06</span></a>
     <a href="#layers"><span>第9回　三層スキーマと集計</span><span>07</span></a>
     <a href="#design"><span>第10回　音楽教室の設計</span><span>08</span></a>
-    <a href="#preview"><span>予習　高次正規形とトランザクション</span><span>09</span></a>
-    <a href="#practice"><span>確認問題と解答</span><span>10</span></a>
+    <a href="#web-db"><span>第11回　Webからデータベースを使う</span><span>09</span></a>
+    <a href="#high-normal-forms"><span>第11回　多値従属と第4正規形</span><span>10</span></a>
+    <a href="#join-dependency"><span>第11回　結合従属と第5正規形</span><span>11</span></a>
+    <a href="#preview"><span>予習　トランザクション</span><span>12</span></a>
+    <a href="#practice"><span>確認問題と解答</span><span>13</span></a>
   </nav>
-  <footer class="foot"><span>参照ページは、各講義PDFの先頭を1とした番号。</span><span class="folio">01 / 10</span></footer>
+  <footer class="foot"><span>参照ページは、各講義PDFの先頭を1とした番号。</span><span class="folio">01 / 13</span></footer>
 </section>
 
 <section class="page" id="basics">
@@ -64,7 +67,7 @@ WHERE s.grade = 3
 ORDER BY s.id;</pre>
   <p><code>ON</code>で「どの学生とどの学科をつなぐか」を決め、<code>WHERE</code>で3年生だけを残します。<code>SELECT</code>で氏名と学科名を出し、<code>ORDER BY</code>で学番順に並べます。</p>
   <p>学科ごとに人数を数えるなら、<code>GROUP BY</code>で行を分け、<code>COUNT</code>で集計します。<code>WHERE</code>は集計前の行、<code>HAVING</code>は集計後のグループを絞ります。</p>
-  <footer class="foot"><span>参照：第1回 PDF p.57–69、第2回 p.12–19、第5回 p.29–32, 40, 51–57、第6回 p.42–52</span><span class="folio">02 / 10</span></footer>
+  <footer class="foot"><span>参照：第1回 PDF p.57–69、第2回 p.12–19、第5回 p.29–32, 40, 51–57、第6回 p.42–52</span><span class="folio">02 / 13</span></footer>
 </section>
 
 <section class="page" id="fd">
@@ -90,7 +93,7 @@ ORDER BY s.id;</pre>
     <figcaption>分けると「a1とc1の組」は記録されません。結合ではBが同じ組をすべてつなぐので、余分な行が2行できます。</figcaption>
   </figure>
   <div class="callout"><p><strong>元どおりになる条件</strong>　元の行だけを取り戻せる分け方が無損失分解です。二つの表に分けるときは、共通列が少なくとも片方の表の全列を決めるかを見ます。B→Cがあれば、同じBに対してCが二通りになる上の例は起きません。</p></div>
-  <footer class="foot"><span>参照：第6回 PDF p.46–52, 58–60、第8回 PDF p.17–21</span><span class="folio">03 / 10</span></footer>
+  <footer class="foot"><span>参照：第6回 PDF p.46–52, 58–60、第8回 PDF p.17–21</span><span class="folio">03 / 13</span></footer>
 </section>
 
 <section class="page" id="normalize">
@@ -113,7 +116,7 @@ ORDER BY s.id;</pre>
   <h3>商品名は、いったん商品IDを求めると決まる</h3>
   <p>明細を特定すると商品IDが分かり、商品IDがP17なら商品名はペンです。別の列を経由して決まることを、この例では<strong>推移的関数従属</strong>といいます。商品名を商品表へ移すと第3正規形（3NF）になります。P17の改名時に直すのは、商品表の1行だけです。</p>
   <div class="callout"><p><strong>明細に数量が残る理由</strong>　P17は注文203で2本、注文305で3本です。商品IDだけでは数量が決まらないので、商品表へ移しません。</p></div>
-  <footer class="foot"><span>参照：第8回 PDF p.24–33, 39–46, 54–55, 63–66</span><span class="folio">04 / 10</span></footer>
+  <footer class="foot"><span>参照：第8回 PDF p.24–33, 39–46, 54–55, 63–66</span><span class="folio">04 / 13</span></footer>
 </section>
 
 <section class="page" id="bcnf">
@@ -137,7 +140,7 @@ ORDER BY s.id;</pre>
   <figcaption>「行を戻せる」ことと「制約を個別の表で検査できる」ことを分けて判定する。</figcaption></figure>
   <h3>異常の名前は、何が困るかで区別する</h3>
   <p>商品を明細表だけに持つ例に戻りましょう。注文前に商品を登録できないのが<strong>挿入時異常</strong>、最後の明細を消すと商品名も消えるのが<strong>削除時異常</strong>です。改名の際に一部の行だけ直して食い違うのは<strong>変更時異常</strong>です。</p>
-  <footer class="foot"><span>参照：第8回 PDF p.46–55（例題の属性は置き換え）</span><span class="folio">05 / 10</span></footer>
+  <footer class="foot"><span>参照：第8回 PDF p.46–55（例題の属性は置き換え）</span><span class="folio">05 / 13</span></footer>
 </section>
 
 <section class="page" id="views">
@@ -166,7 +169,7 @@ ORDER BY employee_name;</pre>
   <p>SQLiteのコマンドラインでは、<code>.tables</code> に表とビューの両方が出ます。区別したいときは <code>.schema</code> を使い、<code>CREATE TABLE</code> か <code>CREATE VIEW</code> かを見ます。</p>
   <div class="callout"><p><strong>ビューは結果のコピーではありません</strong>。元の給与を変えると、一覧の表示も変わります。SQLiteの通常のビューは直接更新できません。<code>DROP VIEW</code> で消すのは一覧の定義で、元の表は残ります。</p></div>
   <p class="small">仕様確認：<a href="https://www.sqlite.org/lang_createview.html">SQLite CREATE VIEW</a> ／ <a href="https://www.sqlite.org/lang_select.html">SQLite SELECT</a></p>
-  <footer class="foot"><span>参照：第9回 PDF p.14–29, 40, 44–45, 66–67</span><span class="folio">06 / 10</span></footer>
+  <footer class="foot"><span>参照：第9回 PDF p.14–29, 40, 44–45, 66–67</span><span class="folio">06 / 13</span></footer>
 </section>
 
 <section class="page" id="layers">
@@ -194,7 +197,7 @@ ORDER BY d.id;</pre>
   <p>社員が0人の売場も一覧に残すので、売場を左側に置きます。社員がいない売場D2は、結合の直後に「D2、社員IDはNULL」という1行になります。</p>
   <p><code>COUNT(*)</code> は行を数えるので1です。<code>COUNT(e.id)</code> は社員IDが入っている行だけを数えるので0です。知りたいのは社員数なので、このSQLでは後者を使います。</p>
   <div class="callout"><p><strong>右側を絞る条件を置く場所</strong>　家具売場以外も残し、社員を条件付きで数えたいときは、社員側の条件を <code>ON</code> に足します。<code>WHERE e.salary &gt; 0</code> のように結合後に絞ると、社員がいない売場の行も消えます。</p></div>
-  <footer class="foot"><span>参照：第9回 PDF p.31–39, 48–64、第5回 p.51–57、第10回 p.68–71</span><span class="folio">07 / 10</span></footer>
+  <footer class="foot"><span>参照：第9回 PDF p.31–39, 48–64、第5回 p.51–57、第10回 p.68–71</span><span class="folio">07 / 13</span></footer>
 </section>
 
 <section class="page" id="design">
@@ -230,23 +233,87 @@ FROM sessions AS s
 LEFT JOIN teachers AS t ON s.teacher_id = t.id;</pre>
   <p>一人が教員と生徒を兼ねる場合も、氏名は共通の人表で管理できます。連絡先が複数あるなら、連絡先表に1件1行で書き、人IDでつなぎます。</p>
   <p class="small"><b>CSVを入れる前に</b>　列順とヘッダを確認します。ヘッダを飛ばす例は <code>.import --csv --skip 1 rooms.csv rooms</code>。読み込んだあとに行数と重複を確認します。</p>
-  <footer class="foot"><span>参照：第10回 PDF p.20–30, 38–56, 58–76（図は学習用に簡略化）</span><span class="folio">08 / 10</span></footer>
+  <footer class="foot"><span>参照：第10回 PDF p.20–30, 38–56, 58–76（図は学習用に簡略化）</span><span class="folio">08 / 13</span></footer>
+</section>
+
+<section class="page" id="web-db">
+  <div class="running"><b>データベース工学</b><span>WebとDB</span></div>
+  <p class="kicker">第11回・前半</p>
+  <h2>Webからデータベースを使う</h2>
+  <p>注文一覧を開くと、画面には「P2」ではなく「テレビ」と表示されます。ブラウザが受け取るのは、サーバ側のプログラムがデータを取得して組み立てた画面です。</p>
+  <figure><div class="flow">
+    <div class="node"><b>Webサーバ</b>依頼を受け取る</div>
+    <div class="node"><b>APサーバ</b>SQLで問い合わせ、画面を作る</div>
+    <div class="node"><b>DBサーバ</b>データを検索・更新する</div>
+  </div><figcaption>ブラウザからの動的な要求はWeb → AP → DBへ進み、結果は逆向きに戻ります。静的なファイルはWebサーバから直接返せます。</figcaption></figure>
+  <p><strong>Webの3層は処理の役割、3層スキーマはデータの見せ方と保存の区分</strong>です。Webの3層は1台にまとめられます。複数台で受け持つACT-ACTと、障害時に待機系へ交代するACT-STBも、役割と台数を分けて考えます。</p>
+  <p><code>https://example.com/items?name=pen#detail</code> では、<code>https</code> が通信方式を表すスキーム、<code>example.com</code> がホスト、<code>/items</code> がパスです。<code>?name=pen</code> は検索条件を渡すクエリ、<code>#detail</code> はページ内の位置などを指すフラグメントです。</p>
+  <h3>演習：注文行に製品名を付ける</h3>
+  <pre>SELECT p.name, o.quantity
+FROM orders o JOIN products p
+ON o.product_id = p.id;</pre>
+  <ol>
+    <li>注文を1行見て、<code>product_id</code> と同じ <code>id</code> を持つ製品を探します。</li>
+    <li>P8には製品表に相手がないので、内部結合では注文を残しません。</li>
+    <li>P1の注文2件はどちらもPC100として残ります。集計も重複除去もしないので、PC200や1行にはなりません。</li>
+  </ol>
+  <p class="small"><b>設計に戻るとき</b>　要件上の多対多を落とさないこと。氏名は一意とは限らず、電話番号は先頭の0や+を保持できる文字列で扱います。</p>
+  <footer class="foot"><span>参照：第11回 PDF p.16–25, 27–40, 63–64（演習課題1〜4）</span><span class="folio">09 / 13</span></footer>
+</section>
+
+<section class="page" id="high-normal-forms">
+  <div class="running"><b>データベース工学</b><span>多値従属</span></div>
+  <p class="kicker">第11回・高次正規形 1</p>
+  <h2>多値従属と第4正規形</h2>
+  <p>社員E1がSQLと簿記の資格を持ち、あきとゆうを扶養しているとします。誰を扶養しているかは、資格とは無関係です。それでも一つの表に三つを並べると、資格と家族を掛け合わせた4行が必要です。</p>
+  <table class="tight"><thead><tr><th>社員E1の資格</th><th>家族：あき</th><th>家族：ゆう</th></tr></thead><tbody>
+    <tr><td>SQL</td><td>必要</td><td>必要</td></tr>
+    <tr><td>簿記</td><td>必要</td><td>必要</td></tr>
+  </tbody></table>
+  <h3>多値従属は「一覧が互いに独立」</h3>
+  <p>社員IDを固定したとき、どの扶養家族でも資格の一覧が同じになるなら、<strong>社員ID ↠ 資格</strong>です。資格一つを決めるFD（→）ではなく、残りの属性と独立して組み合わせられるMVD（↠）です。FDが成り立つ場合はMVDも成り立ちますが、逆は限りません。</p>
+  <p>別の見方もできます。「SQL・ゆう」と「簿記・あき」の二行で、家族だけを入れ替えてみます。「SQL・あき」と「簿記・ゆう」も必要なら、四つの組がそろいます。資格と家族を入れ替えても結果は同じなので、社員ID ↠ 扶養家族も成り立ちます。</p>
+  <h3>社員IDを残して、二つの一覧に分ける</h3>
+  <figure><div class="flow">
+    <div class="node"><b>分ける前</b>社員ID・資格・家族</div>
+    <div class="node"><b>資格表</b>社員ID・資格</div>
+    <div class="node"><b>扶養表</b>社員ID・家族</div>
+  </div><figcaption>二表を社員IDで結合すると、各社員の資格と家族の組がすべて戻ります。</figcaption></figure>
+  <p><strong>4NFの判定</strong>：非自明なMVDの左辺がすべてスーパーキーなら第4正規形です。元表ではE1だけで1行に絞れないので4NFではありません。非自明なFDがなければBCNFは満たし得ます。</p>
+  <p class="small">MVDの右辺が左辺に含まれるか、左右を合わせると元表の全属性になる場合は自明です。たとえば R(A, B, C) の A ↠ BC です。</p>
+  <div class="callout"><p><b>分けてはいけない例</b>　ピアノは月曜だけ、ギターは木曜だけなら、楽器と曜日の一覧を別々にしてはいけません。結合すると「ピアノ・木曜」まで作られるからです。</p></div>
+  <footer class="foot"><span>参照：第11回 PDF p.43–56（表は学習用に再構成）</span><span class="folio">10 / 13</span></footer>
+</section>
+
+<section class="page" id="join-dependency">
+  <div class="running"><b>データベース工学</b><span>結合従属</span></div>
+  <p class="kicker">第11回・高次正規形 2</p>
+  <h2>結合従属と第5正規形</h2>
+  <p>録音が「楽団・指揮者・曲」の3列で記録されているとします。次の例では、二つの表に分けただけでは元に戻せません。</p>
+  <table class="tight"><thead><tr><th>楽団</th><th>指揮者</th><th>曲</th></tr></thead><tbody>
+    <tr><td>A</td><td>X</td><td>曲1</td></tr>
+    <tr><td>A</td><td>X</td><td>曲2</td></tr>
+    <tr><td>A</td><td>Y</td><td>曲1</td></tr>
+    <tr><td>B</td><td>X</td><td>曲2</td></tr>
+  </tbody></table>
+  <ol>
+    <li>「楽団と指揮者」には <b>(B, X)</b>、「指揮者と曲」には <b>(X, 曲1)</b> が残ります。</li>
+    <li>二表を結合すると、元にはない <b>(B, X, 曲1)</b> ができます。</li>
+    <li>「楽団と曲」には <b>(B, 曲1)</b> がないので、三つ目の表も結合すればその行を除けます。</li>
+  </ol>
+  <p>属性の組ごとに表を分け（射影し）、すべてを自然結合した結果がいつも元どおりになるなら、<strong>結合従属（JD）</strong>です。この例の分け方を <code>*(AB, BC, AC)</code> と書きます。<strong>5NF</strong>では、非自明なJDの分解先がそれぞれ元表のスーパーキーを含むかを調べます。5NFなら4NFもBCNFも満たします。</p>
+  <h3>演習：複合キーがあるだけでは5NF違反ではない</h3>
+  <p>注文表の候補キーは（注文日, 製品ID）、製品表では製品IDです。ある日にP1を120個、P2を70個注文したとします。日付ごとに製品と数量を別々の一覧にすると、結合時に「P1を70個」まで作られます。複合キーがあるかより、分けたあとに元の対応が残るかが大切です。</p>
+  <p>演習では各値は一つで、キーの一意性以外に制約がありません。部分従属・推移従属も、追加の無損失分解を保証する独立性もないので、<strong>両表とも2NF・3NF・BCNF・4NF・5NF</strong>を満たします。</p>
+  <footer class="foot"><span>参照：第11回 PDF p.57–62, 65–66（演習課題5）</span><span class="folio">11 / 13</span></footer>
 </section>
 
 <section class="page preview" id="preview">
   <div class="running"><b>データベース工学</b><span>予習・講義資料未確認</span></div>
-  <p class="kicker">授業予定の第11〜12回</p>
-  <h2>高次正規形とトランザクション</h2>
+  <p class="kicker">授業予定の第12回</p>
+  <h2>トランザクション</h2>
   <p>授業予定に載っている項目の予習です。実際に扱う内容や試験範囲は、講義資料を確認してください。</p>
-  <h3>第11回の予習　独立した二つの多値情報</h3>
-  <p>一人の生徒がピアノとギターを学び、月曜と木曜のどちらにも来られるとします。どの楽器でもどの曜日でもよいなら、楽器と曜日を同じ表に置くと4行になります。水曜を加えるたびに、二つの楽器それぞれの行を足すことになります。</p>
-  <figure><div class="flow">
-    <div class="node"><b>元の表</b>生徒 × 楽器 × 曜日</div>
-    <div class="node"><b>分解1</b>生徒と楽器</div>
-    <div class="node"><b>分解2</b>生徒と曜日</div>
-  </div><figcaption>楽器ごとに曜日が決まるルールなら、この二分解は余分な組み合わせを作る。独立かどうかが判定の前提。</figcaption></figure>
-  <p>この例では、生徒ごとに楽器と曜日を別々に記録しても、情報は失われません。このように「生徒が同じなら、楽器の一覧は曜日と独立して決まる」といった関係が<strong>多値従属性</strong>です。4NFの正式な条件は、非自明な多値従属性の左辺がスーパーキーであることです。<a href="https://www.comp.nus.edu.sg/~lingtw/papers/fagin.pdf">Faginの原論文</a></p>
-  <h3>第12回の予習　途中だけを確定させない</h3>
+  <h3>途中だけを確定させない</h3>
   <p>注文は記録できたのに、在庫を減らせなかったとします。注文だけを残すと在庫数が合いません。注文と在庫更新を一つの仕事としてまとめて扱う単位が<strong>トランザクション</strong>です。</p>
   <figure><div class="flow">
     <div class="node"><b><code>BEGIN</code></b>処理を開始</div>
@@ -260,7 +327,7 @@ LEFT JOIN teachers AS t ON s.teacher_id = t.id;</pre>
     <tr><td>耐久性</td><td>確定した変更が障害後も残る。</td></tr>
   </tbody></table>
   <p class="small">仕様確認：<a href="https://www.sqlite.org/lang_transaction.html">SQLite Transaction</a>。SQL文の失敗でトランザクション全体が必ず取り消されるとは限らない。実装では処理結果を確認して確定・取り消しを選ぶ。</p>
-  <footer class="foot"><span>予定の出典：第10回 PDF p.3。高次正規形の位置づけ：第8回 PDF p.22–24。</span><span class="folio">09 / 10</span></footer>
+  <footer class="foot"><span>予定の出典：第11回 PDF p.3。</span><span class="folio">12 / 13</span></footer>
 </section>
 
 <section class="page" id="practice">
@@ -284,7 +351,7 @@ LEFT JOIN teachers AS t ON s.teacher_id = t.id;</pre>
   </tbody></table>
   <div class="callout"><p>正規化の答案で迷ったら、まず「同じ受注IDなら受注日も同じ」のように、一つのFDを文章にしてみましょう。どの列を別の表に移すか、その理由が見つかります。</p></div>
   <p class="small">さらに解く：<a href="https://shosipaniti.github.io/benkyouuuuuu/">学習サイト</a> → 後期 → 「データベース 期末 予想問題」「データベース 小テスト3」「FD・正規化 練習」。</p>
-  <footer class="foot"><span>出典：データベース工学の講義PDFと演習（第8〜10回中心）。練習問題と図は学習用に再構成。</span><span class="folio">10 / 10</span></footer>
+  <footer class="foot"><span>出典：データベース工学の講義PDFと演習（第8〜11回中心）。練習問題と図は学習用に再構成。</span><span class="folio">13 / 13</span></footer>
 </section>
 </main>
 </body></html>

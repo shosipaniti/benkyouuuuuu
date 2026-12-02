@@ -124,7 +124,7 @@ function innerWidthLabel(viewport) {
 }
 
 const databaseFinalSets = [
-  ["データベース 期末 予想問題", "database-final-prediction", "DATABASE_FINAL_PREDICTED_QUESTION_DATA", 43, 2],
+  ["データベース 期末 予想問題", "database-final-prediction", "DATABASE_FINAL_PREDICTED_QUESTION_DATA", 63, 2],
   ["データベース 小テスト3", "database-quiz3", "DATABASE_QUIZ3_QUESTION_DATA", 12, 2]
 ];
 const miningFinalSets = [
@@ -145,6 +145,15 @@ async function checkOrderedSets(page, context, sets) {
     assert.equal(expectedIds.length, length);
     assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.id)), expectedIds);
     assert.equal(await page.evaluate(() => filtered().every((q) => q.category === state.activeSet)), true);
+    if (category === "database-final-prediction") {
+      assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.lecture)), [
+        ...Array(14).fill(8), ...Array(15).fill(9), ...Array(14).fill(10), ...Array(20).fill(11)
+      ]);
+      assert.equal(await page.evaluate(() => {
+        const guide = window.SECOND_SEMESTER_STUDY_GUIDES[state.activeSet];
+        return filtered().filter((q) => q.lecture === 11).every((q) => guide.questionTabIds[q.id] === "advanced-normalization");
+      }), true);
+    }
     if (category === "data-mining-final-prediction") {
       assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.lecture)), [
         ...Array(16).fill(8), ...Array(15).fill(9), ...Array(16).fill(10)
@@ -221,7 +230,7 @@ async function checkTextbooks(browser, url) {
     await page.screenshot({ path: path.join(root, "output/textbook-library-mobile.png"), fullPage: true });
 
     for (const [subject, file, pageCount, chapter] of [
-      ["データベース工学", "database", 10, "#design"],
+      ["データベース工学", "database", 13, "#design"],
       ["データマイニング", "data-mining", 12, "#cart"]
     ]) {
       const book = library.getByRole("article", { name: subject, exact: true });
@@ -286,7 +295,7 @@ async function checkChapterPractice(browser, url) {
     const storage = await page.evaluate(() => [loadSemester(), loadSemesterActiveSets()]);
     let tested = 0;
 
-    for (const [bookId, count] of [["database", 9], ["data-mining", 11]]) {
+    for (const [bookId, count] of [["database", 12], ["data-mining", 11]]) {
       await page.goto(new URL(`textbooks/${bookId}.html`, url).href);
       const chapters = await page.evaluate((id) => Object.entries(window.TEXTBOOK_CHAPTERS[id].chapters), bookId);
       assert.equal(chapters.length, count);
@@ -307,8 +316,8 @@ async function checkChapterPractice(browser, url) {
           if (id !== chapter.questions.at(-1)) await page.locator("#nextButton").click();
         }
         assert.equal(await page.locator("#nextButton").isDisabled(), true);
-        if (chapterId === "cart") {
-          await page.screenshot({ path: path.join(root, "output/textbook-chapter-practice-mobile.png") });
+        if (chapterId === "cart" || chapterId === "join-dependency") {
+          await page.screenshot({ path: path.join(root, `output/textbook-${chapterId}-practice-mobile.png`) });
         }
         await page.locator("#feedback .chapter-return").click();
         await page.locator(`#${chapterId} .chapter-practice-link`).waitFor({ state: "visible" });
@@ -316,7 +325,7 @@ async function checkChapterPractice(browser, url) {
       }
     }
 
-    assert.equal(tested, 73);
+    assert.equal(tested, 84);
     await page.getByRole("link", { name: "← 教科書", exact: true }).click();
     await page.getByRole("tab", { name: "問題", exact: true }).click();
     assert.equal(await page.locator("#prompt").innerText(), oldPrompt);
@@ -395,7 +404,7 @@ async function run() {
     if (process.argv.includes("--textbooks")) {
       await checkTextbooks(browser, url);
       await checkChapterPractice(browser, url);
-      console.log("PASS: both textbooks, mobile layout, 20 chapter links, 73 answers and references, chapter return, offline round trip");
+      console.log("PASS: both textbooks, mobile layout, 23 chapter links, 84 answers and references, chapter return, offline round trip");
       return;
     }
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -410,7 +419,7 @@ async function run() {
     if (process.argv.includes("--database-final")) {
       await checkOrderedSets(page, context, databaseFinalSets);
       assert.deepEqual(errors, []);
-      console.log("PASS: database final and quiz 3 order, all 55 answers and references, mobile guides, independent progress, offline reload");
+      console.log("PASS: database final and quiz 3 order, all 75 answers and references, mobile guides, independent progress, offline reload");
       return;
     }
     if (process.argv.includes("--mining-final")) {
