@@ -26,7 +26,7 @@ async function checkCurrentAnswer(page, question) {
       await page.getByLabel(`${label}の回答を選ぶ`, { exact: true }).selectOption(value);
     }
   } else if (question.type === "text") {
-    await page.locator("#choices input").fill(question.answer);
+    await page.locator("#choices textarea").fill(question.answer);
   }
   await page.locator("#answerButton").click();
   const feedback = await page.locator("#feedback").innerText();
@@ -34,6 +34,47 @@ async function checkCurrentAnswer(page, question) {
   if (await page.evaluate((category) => Boolean(window.SECOND_SEMESTER_STUDY_GUIDES[category]), question.category)) {
     assert.equal(await page.locator("#feedback .feedback-guide-toggle").count(), 1, question.id);
   }
+}
+
+async function checkWrittenAnswers(page) {
+  await startSet(page, "データベース 期末 予想問題");
+  await page.evaluate(() => { state.index = filtered().findIndex((q) => q.type === "free"); render(); });
+  const input = page.getByRole("textbox", { name: "回答", exact: true });
+  await input.fill("一行目");
+  await input.press("Enter");
+  await page.keyboard.insertText("二行目");
+  assert.equal(await input.inputValue(), "一行目\n二行目");
+  assert.equal(await page.locator("#feedback").isVisible(), false);
+
+  await input.dispatchEvent("compositionstart");
+  await input.dispatchEvent("keydown", { key: "Enter", shiftKey: true });
+  assert.equal(await page.locator("#feedback").isVisible(), false);
+  await input.evaluate((element) => new Promise((resolve) => {
+    element.dispatchEvent(new CompositionEvent("compositionend"));
+    element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true }));
+    setTimeout(resolve, 0);
+  }));
+  assert.equal(await page.locator("#feedback").isVisible(), false);
+  await input.dispatchEvent("keydown", { key: "Enter", shiftKey: true, isComposing: true });
+  assert.equal(await page.locator("#feedback").isVisible(), false);
+  await input.press("Shift+Enter");
+  assert((await page.locator("#feedback").innerText()).startsWith("模範解答"));
+  assert.equal(await input.inputValue(), "一行目\n二行目");
+
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.locator("#changeSetButton").click();
+  await startSet(page, "データマイニング 予想問題");
+  await page.evaluate(() => { state.index = filtered().findIndex((q) => q.topic === "実習得点を標準化"); render(); });
+  await input.fill("0.84");
+  await input.press("Enter");
+  assert.equal(await input.inputValue(), "0.84\n");
+  assert.equal(await page.locator("#feedback").isVisible(), false);
+  await input.press("Shift+Enter");
+  assert((await page.locator("#feedback").innerText()).startsWith("正解"));
+  await input.fill("0.85");
+  await page.locator("#answerButton").click();
+  assert((await page.locator("#feedback").innerText()).startsWith("不正解"));
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 }
 
 async function checkGuideDefault(page, question) {
@@ -422,6 +463,12 @@ async function run() {
       console.log("PASS: database final and quiz 3 order, all 75 answers and references, mobile guides, independent progress, offline reload");
       return;
     }
+    if (process.argv.includes("--written-answers")) {
+      await checkWrittenAnswers(page);
+      assert.deepEqual(errors, []);
+      console.log("PASS: multiline answers, Shift+Enter, IME guards, mobile layout and answer button");
+      return;
+    }
     if (process.argv.includes("--mining-final")) {
       await checkOrderedSets(page, context, miningFinalSets);
       assert.deepEqual(errors, []);
@@ -600,7 +647,7 @@ async function run() {
           await page.getByLabel(`${label}の回答を選ぶ`, { exact: true }).selectOption(value);
         }
       } else {
-        await page.locator("#choices input").fill(question.answer);
+        await page.locator("#choices textarea").fill(question.answer);
       }
       await page.locator("#answerButton").click();
       assert((await page.locator("#feedback").innerText()).startsWith("正解"), question.id);
@@ -668,7 +715,7 @@ async function run() {
     await checkDetailedGuide(page, "data-mining-prediction", "標準偏差から寄与率");
     await page.evaluate(() => { state.index = filtered().findIndex((q) => q.topic === "実習得点を標準化"); state.revealed = false; render(); });
     for (const [input, expected] of [["0.840", true], [".84", true], ["８．４e−1", true], ["0.839551", false], ["0.85", false], ["", false], ["0.84点", false], ["0.84+0", false], ["Infinity", false]]) {
-      await page.locator("#choices input").fill(input);
+      await page.locator("#choices textarea").fill(input);
       await page.locator("#answerButton").click();
       assert.equal((await page.locator("#feedback").innerText()).startsWith("正解"), expected, input);
     }

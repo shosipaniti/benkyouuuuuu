@@ -650,6 +650,11 @@
         margin-top: 20px;
       }
 
+      .choices textarea {
+        min-height: 0;
+        line-height: 1.5;
+      }
+
       .choice-select {
         width: 100%;
         min-width: 0;
@@ -3466,10 +3471,9 @@
           return;
         }
 
-        const input = document.createElement("input");
-        input.type = "text";
-        input.value = response.text;
-        input.placeholder = "答えを入力";
+        const input = createTextarea(response.text, "答えを入力");
+        input.rows = question.type === "free" ? 4 : 2;
+        input.setAttribute("aria-label", "回答");
         let isComposingText = false;
         let justComposedText = false;
         input.addEventListener("input", (event) => {
@@ -3487,7 +3491,7 @@
           }, 0);
         });
         input.addEventListener("keydown", (event) => {
-          if (event.key !== "Enter") return;
+          if (event.key !== "Enter" || !event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
           if (isComposingText || justComposedText || event.isComposing || event.keyCode === 229) return;
           event.preventDefault();
           judge(question);
