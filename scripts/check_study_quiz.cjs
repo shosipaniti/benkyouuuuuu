@@ -166,7 +166,8 @@ function innerWidthLabel(viewport) {
 
 const databaseFinalSets = [
   ["データベース 期末 予想問題", "database-final-prediction", "DATABASE_FINAL_PREDICTED_QUESTION_DATA", 63, 2],
-  ["データベース 小テスト3", "database-quiz3", "DATABASE_QUIZ3_QUESTION_DATA", 12, 2]
+  ["データベース 小テスト3", "database-quiz3", "DATABASE_QUIZ3_QUESTION_DATA", 12, 2],
+  ["データベース 小テスト4", "database-quiz4", "DATABASE_QUIZ4_QUESTION_DATA", 15, 0]
 ];
 const miningFinalSets = [
   ["データマイニング 期末 予想問題", "data-mining-final-prediction", "DATA_MINING_FINAL_PREDICTED_QUESTION_DATA", 47, 1],
@@ -194,6 +195,10 @@ async function checkOrderedSets(page, context, sets) {
         const guide = window.SECOND_SEMESTER_STUDY_GUIDES[state.activeSet];
         return filtered().filter((q) => q.lecture === 11).every((q) => guide.questionTabIds[q.id] === "advanced-normalization");
       }), true);
+    }
+    if (category === "database-quiz4") {
+      assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.number)), Array.from({ length: 15 }, (_, i) => i + 1));
+      assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.choices.indexOf(q.answer) + 1)), [3, 5, 4, 5, 4, 5, 3, 5, 5, 2, 1, 2, 2, 3, 1]);
     }
     if (category === "data-mining-final-prediction") {
       assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.lecture)), [
@@ -456,11 +461,11 @@ async function run() {
     await page.goto(url);
     await page.waitForSelector("#setList .set-card");
     assert.equal(await page.locator("#secondSemesterTab").getAttribute("aria-selected"), "true");
-    assert.deepEqual(await page.locator("#setList h3").allTextContents(), ["データベース 小テスト", "データベース 予想問題", "データベース 期末 予想問題", "データベース 小テスト3", "FD・正規化 練習", "データマイニング 小テスト", "データマイニング 小テスト3", "データマイニング 要点30問", "データマイニング 予想問題", "データマイニング 期末 予想問題", "物理の世界と先端技術 講義内課題", "物理の世界と先端技術 小テスト3回目"]);
+    assert.deepEqual(await page.locator("#setList h3").allTextContents(), ["データベース 小テスト", "データベース 予想問題", "データベース 期末 予想問題", "データベース 小テスト3", "データベース 小テスト4", "FD・正規化 練習", "データマイニング 小テスト", "データマイニング 小テスト3", "データマイニング 要点30問", "データマイニング 予想問題", "データマイニング 期末 予想問題", "物理の世界と先端技術 講義内課題", "物理の世界と先端技術 小テスト3回目"]);
     if (process.argv.includes("--database-final")) {
       await checkOrderedSets(page, context, databaseFinalSets);
       assert.deepEqual(errors, []);
-      console.log("PASS: database final and quiz 3 order, all 75 answers and references, mobile guides, independent progress, offline reload");
+      console.log("PASS: database final and quizzes 3 and 4 order, all 90 answers and references, mobile guides, independent progress, offline reload");
       return;
     }
     if (process.argv.includes("--written-answers")) {

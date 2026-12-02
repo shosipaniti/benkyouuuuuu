@@ -1324,6 +1324,7 @@
     <script src="database_questions.js"></script>
     <script src="database_prediction_questions.js"></script>
     <script src="database_final_questions.js"></script>
+    <script src="database_quiz4_questions.js"></script>
     <script src="data_mining_questions.js"></script>
     <script src="data_mining_quiz3_questions.js"></script>
     <script src="data_mining_prediction_questions.js"></script>
@@ -1357,6 +1358,7 @@
       defaultCategoryLabels["database-prediction"] = "データベース 予想問題";
       defaultCategoryLabels["database-final-prediction"] = "データベース 期末 予想問題";
       defaultCategoryLabels["database-quiz3"] = "データベース 小テスト3";
+      defaultCategoryLabels["database-quiz4"] = "データベース 小テスト4";
       defaultCategoryLabels["database-fd-practice"] = "FD・正規化 練習";
       defaultCategoryLabels["data-mining-quiz"] = "データマイニング 小テスト";
       defaultCategoryLabels["data-mining-quiz3"] = "データマイニング 小テスト3";
@@ -1366,7 +1368,7 @@
       defaultCategoryLabels["textbook-practice"] = "教科書の練習";
       defaultCategoryLabels["physics-advanced"] = "物理の世界と先端技術 講義内課題";
       defaultCategoryLabels["physics-quiz3"] = "物理の世界と先端技術 小テスト3回目";
-      const secondSemesterCategories = ["database-quiz", "database-prediction", "database-final-prediction", "database-quiz3", "database-fd-practice", "data-mining-quiz", "data-mining-quiz3", "data-mining-compact", "data-mining-prediction", "data-mining-final-prediction", "physics-advanced", "physics-quiz3"];
+      const secondSemesterCategories = ["database-quiz", "database-prediction", "database-final-prediction", "database-quiz3", "database-quiz4", "database-fd-practice", "data-mining-quiz", "data-mining-quiz3", "data-mining-compact", "data-mining-prediction", "data-mining-final-prediction", "physics-advanced", "physics-quiz3"];
       defaultCategoryOrder.unshift(...secondSemesterCategories);
       const defaultCategorySemesters = Object.fromEntries(defaultCategoryOrder.map((category) => [category, secondSemesterCategories.includes(category) ? "second" : "first"]));
       let categoryLabels = loadCategoryLabels();
@@ -1380,6 +1382,7 @@
       const databasePredictedQuestions = normalize(window.DATABASE_PREDICTED_QUESTION_DATA || [], "database-prediction");
       const databaseFinalPredictedQuestions = normalize(window.DATABASE_FINAL_PREDICTED_QUESTION_DATA || [], "database-final-prediction");
       const databaseQuiz3Questions = normalize(window.DATABASE_QUIZ3_QUESTION_DATA || [], "database-quiz3");
+      const databaseQuiz4Questions = normalize(window.DATABASE_QUIZ4_QUESTION_DATA || [], "database-quiz4");
       const databaseFdPracticeQuestions = normalize(window.DATABASE_FD_PRACTICE_QUESTION_DATA || [], "database-fd-practice");
       const dataMiningQuestions = normalize(window.DATA_MINING_QUESTION_DATA || [], "data-mining-quiz");
       const dataMiningQuiz3Questions = normalize(window.DATA_MINING_QUIZ3_QUESTION_DATA || [], "data-mining-quiz3");
@@ -1391,7 +1394,7 @@
       let importedQuestions = loadImportedQuestions();
       let questionEdits = loadQuestionEdits();
       let deletedQuestionIds = new Set(loadDeletedQuestionIds());
-      const builtInQuestions = [...quizQuestions, ...predictedQuestions, ...extraQuestions, ...databaseQuestions, ...databasePredictedQuestions, ...databaseFinalPredictedQuestions, ...databaseQuiz3Questions, ...databaseFdPracticeQuestions, ...dataMiningQuestions, ...dataMiningQuiz3Questions, ...dataMiningPredictedQuestions, ...dataMiningFinalPredictedQuestions, ...dataMiningCompactQuestions, ...physicsQuestions, ...physicsQuiz3Questions];
+      const builtInQuestions = [...quizQuestions, ...predictedQuestions, ...extraQuestions, ...databaseQuestions, ...databasePredictedQuestions, ...databaseFinalPredictedQuestions, ...databaseQuiz3Questions, ...databaseQuiz4Questions, ...databaseFdPracticeQuestions, ...dataMiningQuestions, ...dataMiningQuiz3Questions, ...dataMiningPredictedQuestions, ...dataMiningFinalPredictedQuestions, ...dataMiningCompactQuestions, ...physicsQuestions, ...physicsQuiz3Questions];
       let allQuestions = visibleQuestions(applyQuestionEdits([...builtInQuestions, ...importedQuestions]));
       let validationIssues = validate(allQuestions);
       let semesterActiveSets = loadSemesterActiveSets();

@@ -338,6 +338,11 @@
   if (window.DATABASE_QUIZ3_QUESTION_DATA) {
     guides["database-quiz3"] = guide("データベース工学 小テスト3の要点", databaseFinalTabs, window.DATABASE_QUIZ3_QUESTION_DATA, [], finalDefaults);
   }
+  if (window.DATABASE_QUIZ4_QUESTION_DATA) {
+    guides["database-quiz4"] = guide("データベース工学 小テスト4の要点", databaseFinalTabs, window.DATABASE_QUIZ4_QUESTION_DATA, [
+      ["normalization", /BCNF/]
+    ], finalDefaults);
+  }
   if (window.DATA_MINING_FINAL_PREDICTED_QUESTION_DATA) {
     const tabs = [
       dm("estimation-logistic", "第8回 推定・ロジスティック回帰", [
