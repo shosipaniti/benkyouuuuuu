@@ -171,7 +171,8 @@ const databaseFinalSets = [
 ];
 const miningFinalSets = [
   ["データマイニング 期末 予想問題", "data-mining-final-prediction", "DATA_MINING_FINAL_PREDICTED_QUESTION_DATA", 67, 1],
-  ["データマイニング 小テスト3", "data-mining-quiz3", "DATA_MINING_QUIZ3_QUESTION_DATA", 19, 0]
+  ["データマイニング 小テスト3", "data-mining-quiz3", "DATA_MINING_QUIZ3_QUESTION_DATA", 19, 0],
+  ["データマイニング 小テスト4", "data-mining-quiz4", "DATA_MINING_QUIZ4_QUESTION_DATA", 19, 0]
 ];
 
 async function checkOrderedSets(page, context, sets) {
@@ -208,6 +209,9 @@ async function checkOrderedSets(page, context, sets) {
     } else if (category === "data-mining-quiz3") {
       assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.number)), Array.from({ length: 19 }, (_, i) => i + 1));
       assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.choices.indexOf(q.answer) + 1)), [3, 6, 2, 5, 1, 6, 7, 5, 3, 2, 4, 4, 3, 3, 4, 5, 2, 2, 6]);
+    } else if (category === "data-mining-quiz4") {
+      assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.number)), Array.from({ length: 19 }, (_, i) => i + 1));
+      assert.deepEqual(await page.evaluate(() => filtered().filter((q) => q.type === "text").map((q) => [q.number, q.answer])), [[12, "0.60"], [13, "0.75"], [14, "1.25"]]);
     }
     for (const id of expectedIds) {
       const q = await page.evaluate((questionId) => {
@@ -218,9 +222,9 @@ async function checkOrderedSets(page, context, sets) {
       }, id);
       assert.equal(await page.evaluate((questionId) => state.progress[questionId], id), undefined, id);
       await page.waitForFunction(() => [...document.querySelectorAll("#images img")].every((img) => img.complete && img.naturalWidth > 0));
-      const attempt = q.category === "data-mining-final-prediction" && q.topic === "母比率の点推定"
-        ? { ...q, answer: "0.2" }
-        : q;
+      const abbreviated = q.id === "data-mining-quiz4-12" ||
+        (q.category === "data-mining-final-prediction" && q.topic === "母比率の点推定");
+      const attempt = abbreviated ? { ...q, answer: String(Number(q.answer)) } : q;
       await checkCurrentAnswer(page, attempt);
       await checkGuideDefault(page, q);
       assert((await page.locator("#feedback").innerText()).includes(q.slideReference), id);
@@ -462,7 +466,7 @@ async function run() {
     await page.goto(url);
     await page.waitForSelector("#setList .set-card");
     assert.equal(await page.locator("#secondSemesterTab").getAttribute("aria-selected"), "true");
-    assert.deepEqual(await page.locator("#setList h3").allTextContents(), ["データベース 小テスト", "データベース 予想問題", "データベース 期末 予想問題", "データベース 小テスト3", "データベース 小テスト4", "FD・正規化 練習", "データマイニング 小テスト", "データマイニング 小テスト3", "データマイニング 要点30問", "データマイニング 予想問題", "データマイニング 期末 予想問題", "物理の世界と先端技術 講義内課題", "物理の世界と先端技術 小テスト3回目"]);
+    assert.deepEqual(await page.locator("#setList h3").allTextContents(), ["データベース 小テスト", "データベース 予想問題", "データベース 期末 予想問題", "データベース 小テスト3", "データベース 小テスト4", "FD・正規化 練習", "データマイニング 小テスト", "データマイニング 小テスト3", "データマイニング 小テスト4", "データマイニング 要点30問", "データマイニング 予想問題", "データマイニング 期末 予想問題", "物理の世界と先端技術 講義内課題", "物理の世界と先端技術 小テスト3回目"]);
     if (process.argv.includes("--database-final")) {
       await checkOrderedSets(page, context, databaseFinalSets);
       assert.deepEqual(errors, []);
@@ -478,7 +482,7 @@ async function run() {
     if (process.argv.includes("--mining-final")) {
       await checkOrderedSets(page, context, miningFinalSets);
       assert.deepEqual(errors, []);
-      console.log("PASS: 67 mining final questions and 19 quiz 3 questions in order, scores, references, mobile guides, offline reloads");
+      console.log("PASS: mining final and quizzes 3 and 4 order, all 105 answers and references, mobile guides, offline reloads");
       return;
     }
     await startSet(page, "データベース 小テスト");

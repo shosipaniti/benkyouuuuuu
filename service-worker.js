@@ -1,4 +1,4 @@
-const CACHE_NAME = "keizai-quiz-v94";
+const CACHE_NAME = "keizai-quiz-v95";
 const ASSETS = [
   "./",
   "./index.html",
@@ -22,6 +22,7 @@ const ASSETS = [
   "./assets/ref-db-pred-er.png",
   "./data_mining_questions.js",
   "./data_mining_quiz3_questions.js",
+  "./data_mining_quiz4_questions.js",
   "./data_mining_prediction_questions.js",
   "./data_mining_final_questions.js",
   "./assets/ref-dm-final-decision-tree.png",

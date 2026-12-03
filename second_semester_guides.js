@@ -431,6 +431,20 @@
       guides["data-mining-quiz3"] = guide("データマイニング 小テスト3の要点", quizTabs, window.DATA_MINING_QUIZ3_QUESTION_DATA, [],
         { 3: "clustering", 4: "pca", 5: "cross", 8: "estimation-logistic" });
     }
+    if (window.DATA_MINING_QUIZ4_QUESTION_DATA) {
+      const regression = dm("regression", "第6回 重回帰", [{ lecture: 6, pages: [26, 27, 32, 33, 34, 35] }],
+        "まず、式のどちら側に予測したい値があるかを見ます。次に、入力を一つ変えたときの変化と、モデル全体の当てはまりを区別しましょう。", [
+          section("式の各部分", ["y＝a₁x₁＋a₂x₂＋a₃x₃＋bでは、yは目的変数、x₁〜x₃は説明変数、bは切片です。", "a₁は他の入力を固定し、x₁を1増やしたときの予測値の変化です。a₁〜a₃を偏回帰係数と呼びます。"]),
+          section("当てはまりと決定係数", ["切片のある最小二乗回帰では、R²＝1−残差平方和÷全平方和です。残差は実測値と予測値の差、全平方和は実測値と実測値の平均との差を二乗して足したものです。", "R²は未知データへの精度や因果関係を保証しません。予測に使うなら、学習から外したデータでも誤差を調べます。"])
+        ], "偏回帰係数は一つの入力による変化、決定係数はモデル全体の当てはまりです。");
+      const quizTabs = [
+        ...["correlation", "statistics", "clustering", "pca", "cross"].map((id) => miningTabs.find((tab) => tab.id === id)),
+        regression, ...tabs.slice(0, 3)
+      ];
+      guides["data-mining-quiz4"] = guide("データマイニング 小テスト4の要点", quizTabs, window.DATA_MINING_QUIZ4_QUESTION_DATA, [],
+        { 1: "correlation", 2: "statistics", 3: "clustering", 4: "pca", 5: "cross", 6: "regression",
+          8: "estimation-logistic", 9: "association-rules", 10: "decision-forest" });
+    }
   }
   guides["database-fd-practice"] = {
     ...guides["database-prediction"],
