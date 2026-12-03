@@ -1,6 +1,6 @@
 args <- commandArgs(trailingOnly=TRUE)
-if (length(args) != 2L) {
-  stop("Run from the repository root with: Rscript scripts/check_data_mining_final.R <lecture-folder> <node>")
+if (!length(args) %in% c(2L, 3L)) {
+  stop("Run from the repository root with: Rscript scripts/check_data_mining_final.R <lecture-folder> <node> [<lecture-11-folder>]")
 }
 sources <- normalizePath(args[1], mustWork=TRUE)
 reader <- paste(
@@ -103,3 +103,56 @@ test <- wine[indices, ]
 forest <- randomForest::randomForest(x=train[, 1:13], y=as.factor(train$y), ntree=25)
 stopifnot(forest$type == "classification", length(predict(forest, test[, 1:13])) == 50)
 cat("PASS: estimation, regression, AIC, logistic, association rules, CART, pruning and evaluation; all five lecture CSVs checked\n")
+
+if (length(args) == 3L) {
+  dir11 <- normalizePath(args[3], mustWork=TRUE)
+  d <- read.csv(file.path(dir11, "COVID19_20201208.csv"), fileEncoding="UTF-8-BOM")
+  stopifnot(nrow(d) == 47, all(d[[2]] > 0), length(d[[7]]) == 47)
+  hokkaido <- d[d[[1]] == "北海道", ]
+  check("人口あたりの値を計算する", fixed(hokkaido[[3]] / hokkaido[[2]] * 1e5, 1))
+
+  s <- c(10.9, 11.3, 12.5, 12.3, 12.4, 13.4)
+  j <- c(12.4, 14.2, 13.2, 14.5, 15.3, 12.8)
+  p <- t.test(s, j)$p.value
+  pooled <- t.test(s, j, var.equal=TRUE)$p.value
+  check("100 m走のWelchのt検定", fixed(p, 4))
+  check("5%と1%での棄却判定",
+        if (p < 0.05 && p > 0.01) "5%では棄却する。1%では棄却できない" else "判定不一致")
+  stopifnot(pooled < 0.05, pooled > 0.01)
+
+  wine <- read.csv(file.path(dir11, "wine.csv"), fileEncoding="UTF-8-BOM")
+  stopifnot(nrow(wine) == 178, match("y", names(wine)) == 14)
+  set.seed(11)
+  ix <- sample(seq_len(nrow(wine)), 50)
+  train <- wine[-ix, ]
+  m <- randomForest::randomForest(train[, 1:13], factor(train$y), ntree=3)
+  top <- head(sort(randomForest::importance(m)[, "MeanDecreaseGini"], decreasing=TRUE), 3)
+  stopifnot(identical(names(top), c("V7", "V13", "V10")),
+            identical(unname(round(top, 2)), c(20.19, 18.82, 14.18)))
+
+  perpendicular_distance <- function(point, normal, offset)
+    abs(sum(point * normal) + offset) / sqrt(sum(normal^2))
+  check("点と直線の垂直距離", fixed(perpendicular_distance(c(1,6), c(3,4), 5), 1))
+  check("4次元の点と超平面の距離", as.character(perpendicular_distance(1:4, c(2,2,-5,4), 7)))
+  margins <- vapply(list(c(1,1,-7), c(2,-1,-5), c(3,-1,-9), c(2,-1,-6)), function(line)
+    min(perpendicular_distance(c(6,2), line[1:2], line[3]),
+        perpendicular_distance(c(2,4), line[1:2], line[3])), numeric(1))
+  stopifnot(which.max(margins) == 2L)
+  check("サポートベクトルから境界を求める", "2x₁ − x₂ − 5 = 0")
+  check("最大マージンの計算", fixed(max(margins), 3))
+
+  set.seed(11)
+  x1 <- rep(c(0,0,1,1), each=5) + 0.1*rnorm(20)
+  x2 <- rep(c(0,1,1,0), each=5) + 0.1*rnorm(20)
+  x <- cbind(x1, x2)
+  y <- factor(rep(c(1,2,1,2), each=5))
+  kernels <- c("vanilladot", "rbfdot", "polydot", "laplacedot", "tanhdot")
+  correct <- vapply(kernels, function(k) {
+    m <- kernlab::ksvm(x, y, type="C-svc", kernel=k)
+    sum(predict(m, x) == y)
+  }, integer(1))
+  stopifnot(identical(correct[1:2], c(vanilladot=15L, rbfdot=20L)))
+  quadratic <- kernlab::ksvm(x, y, type="C-svc", kernel="polydot", kpar=list(degree=2))
+  stopifnot(sum(predict(quadratic, x) == y) == 20L)
+  cat("PASS: lecture 11 bubble data, t-tests, wine importance, distances, margins and five XOR kernels\n")
+}

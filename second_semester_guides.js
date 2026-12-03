@@ -398,10 +398,34 @@
           "ランダムフォレストは復元抽出した標本ごとに木を作り、各分岐では説明変数の候補をランダムに絞ります。分類は多数決、回帰は平均です。",
           "同じ試行では、同じ学習用・テスト用データで決定木と森を比べます。正解率はテストの正解件数÷テスト件数です。分割を変えた試行では平均と標準偏差も確認します。"
         ], "set.seed(1)\nix <- sample(seq_len(nrow(wine)), 50)\ntrain <- wine[-ix, ]; test <- wine[ix, ]\nfit <- randomForest::randomForest(y ~ ., data=transform(train, y=factor(y)), ntree=25)\nmean(predict(fit, test) == test$y)")
-      ], "ジニ不純度はクラスの混ざり具合です。分割の子ごとの件数比と、精度評価のテスト件数を取り違えないようにします。")
+      ], "ジニ不純度はクラスの混ざり具合です。分割の子ごとの件数比と、精度評価のテスト件数を取り違えないようにします。"),
+      dm("importance-svm", "第11回 変数重要度・SVM", [
+        { lecture: 11, pages: [5, 7, 11, 14, 15, 17, 19, 20, 24, 28, 29, 31, 34, 35, 36, 37, 38, 42, 43, 44, 47, 60, 65, 66, 68, 72, 73, 75, 76, 77, 78, 79] }
+      ], "この回の柱は、分割に効いた変数を調べることと、余裕のある分類境界を選ぶことです。演習では図と数値の両方から判断します。", [
+        steps("バブルチャートとt検定｜p.5–22, 42–43", [
+          "横軸には大学生数÷人口、縦軸には病院数÷人口を使います。点の大きさを表すcexには、すでに人口10万人あたりに換算された7列目を使います。",
+          "100 m走の課題ではH₀を母平均が等しい、H₁を異なる、と置きます。独立な2群なので、Rで既定のWelchの両側検定を使う例が t.test(s, j) です。",
+          "p≈0.0217は5%より小さく、1%より大きいので、5%で棄却し、1%では棄却できません。p値は『差がない』と仮定したときに観測値以上に極端な結果が出る確率です。"
+        ], "x <- d[[3]] / d[[2]]; y <- d[[4]] / d[[2]]\nb <- 0.6 + 0.9 * d[[7]] / max(d[[7]])\nplot(x, y, cex=b, pch=20)\nt.test(s, j)"),
+        steps("ランダムフォレストの変数重要度｜p.24–36, 44", [
+          "決定木では、分割後にクラスの混ざり具合がどれだけ減ったかを見ます。森では変数ごとの減少量を木の間で平均した値がMeanDecreaseGiniです。",
+          "実際のwine.csvは説明変数V1〜V13と、14列目の等級yを持ちます。yは列名で取り出し、factorにして分類に使います。",
+          "変数重要度は大きい順に読みます。分割や木を作る際の乱数で順位は変わります。重要度が大きくても因果関係は分かりません。"
+        ], "imp <- importance(wine.RF)[, 'MeanDecreaseGini']\nhead(sort(imp, decreasing=TRUE), 3)\nvarImpPlot(wine.RF)"),
+        steps("垂直距離とマージン｜p.37–41, 60–66, 75–77", [
+          "点の座標を境界の式に代入し、その絶対値を、法線ベクトルの長さで割ります。3x＋4y＋5＝0なら分母は√(3²＋4²)＝5です。",
+          "候補ごとに最も近い点までの距離を出し、その値が一番大きい境界を選びます。課題4は中点(4, 3)を通り、両点を結ぶ方向(4, −2)に垂直な 2x₁−x₂−5＝0 が答えです。",
+          "直線で分類しきれない場合、ソフトマージンは違反をペナルティ付きで許します。カーネルで非線形な境界を表せるようにすることとは、別の工夫です。"
+        ]),
+        steps("XORとカーネルトリック｜p.67–73, 78–79", [
+          "対角に同じクラスがあるXORは、元の平面では直線で分けられません。カーネルは特徴を写した先での内積を計算し、元の平面に曲がった分類境界を作れます。",
+          "線形はvanilladot、ガウシアンはrbfdot、多項式はpolydot、ラプラスはlaplacedot、正接はtanhdotです。同じxとyでkernelだけを切り替えると比較しやすくなります。",
+          "次数1の多項式ではXORを分ける積の項を扱えません。次数2なら扱えます。学習点が分離できたかと、未知データに強いかは分けて考えます。"
+        ], "fit <- kernlab::ksvm(x, factor(y), type='C-svc', kernel='rbfdot')\nplot(fit, data=x)")
+      ], "SVMでは、平均の距離ではなく最も近い点までの垂直距離を比べます。")
     ];
     guides["data-mining-final-prediction"] = guide("データマイニング 期末の要点", tabs, window.DATA_MINING_FINAL_PREDICTED_QUESTION_DATA, [],
-      { 8: "estimation-logistic", 9: "association-rules", 10: "decision-forest" });
+      { 8: "estimation-logistic", 9: "association-rules", 10: "decision-forest", 11: "importance-svm" });
     if (window.DATA_MINING_QUIZ3_QUESTION_DATA) {
       const quizTabs = [tabs[0], ...["clustering", "pca", "cross"].map((id) => miningTabs.find((tab) => tab.id === id))];
       guides["data-mining-quiz3"] = guide("データマイニング 小テスト3の要点", quizTabs, window.DATA_MINING_QUIZ3_QUESTION_DATA, [],
