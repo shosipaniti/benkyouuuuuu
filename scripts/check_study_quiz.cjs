@@ -174,6 +174,9 @@ const miningFinalSets = [
   ["データマイニング 小テスト3", "data-mining-quiz3", "DATA_MINING_QUIZ3_QUESTION_DATA", 19, 0],
   ["データマイニング 小テスト4", "data-mining-quiz4", "DATA_MINING_QUIZ4_QUESTION_DATA", 19, 0]
 ];
+const physicsQuiz4Sets = [
+  ["物理の世界と先端技術 小テスト4回目", "physics-quiz4", "PHYSICS_QUIZ4_QUESTION_DATA", 12, 0]
+];
 
 async function checkOrderedSets(page, context, sets) {
   if (await page.locator("#secondSemesterTab").getAttribute("aria-selected") !== "true") {
@@ -200,6 +203,13 @@ async function checkOrderedSets(page, context, sets) {
     if (category === "database-quiz4") {
       assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.number)), Array.from({ length: 15 }, (_, i) => i + 1));
       assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.choices.indexOf(q.answer) + 1)), [3, 5, 4, 5, 4, 5, 3, 5, 5, 2, 1, 2, 2, 3, 1]);
+    }
+    if (category === "physics-quiz4") {
+      const lectureOrder = [10, 11, 12].flatMap((lecture) => Array.from({ length: 4 }, (_, i) => [lecture, i + 1]));
+      assert.deepEqual(await page.evaluate(() => filtered().map((q) => [q.lecture, q.number])), lectureOrder);
+      assert.deepEqual(await page.evaluate(() => filtered().filter((q) => q.type === "single").map((q) => q.answer)),
+        ["トンネル効果", "重陽子", "核力", "同位体", "三重水素", "r過程", "小さく", "ビット", "量子アルゴリズム"]);
+      assert.equal(await page.evaluate(() => filtered().filter((q) => q.type === "free").length), 3);
     }
     if (category === "data-mining-final-prediction") {
       assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.lecture)), [
@@ -228,8 +238,13 @@ async function checkOrderedSets(page, context, sets) {
       await checkCurrentAnswer(page, attempt);
       await checkGuideDefault(page, q);
       assert((await page.locator("#feedback").innerText()).includes(q.slideReference), id);
+      if (category === "physics-quiz4" && q.type === "free") {
+        assert(q.answer.length <= 140, id);
+        assert.deepEqual(q.requiredTerms.filter((term) => !q.answer.includes(term)), [], id);
+        assert((await page.locator("#feedback").innerText()).includes("語句が変わったら："), id);
+      }
     }
-    await checkDetailedGuide(page, category, expectedIds[0]);
+    await checkDetailedGuide(page, category, category === "physics-quiz4" ? expectedIds.at(-1) : expectedIds[0]);
     await page.evaluate(() => navigator.serviceWorker.ready);
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     await context.setOffline(true);
@@ -466,7 +481,7 @@ async function run() {
     await page.goto(url);
     await page.waitForSelector("#setList .set-card");
     assert.equal(await page.locator("#secondSemesterTab").getAttribute("aria-selected"), "true");
-    assert.deepEqual(await page.locator("#setList h3").allTextContents(), ["データベース 小テスト", "データベース 予想問題", "データベース 期末 予想問題", "データベース 小テスト3", "データベース 小テスト4", "FD・正規化 練習", "データマイニング 小テスト", "データマイニング 小テスト3", "データマイニング 小テスト4", "データマイニング 要点30問", "データマイニング 予想問題", "データマイニング 期末 予想問題", "物理の世界と先端技術 講義内課題", "物理の世界と先端技術 小テスト3回目"]);
+    assert.deepEqual(await page.locator("#setList h3").allTextContents(), ["データベース 小テスト", "データベース 予想問題", "データベース 期末 予想問題", "データベース 小テスト3", "データベース 小テスト4", "FD・正規化 練習", "データマイニング 小テスト", "データマイニング 小テスト3", "データマイニング 小テスト4", "データマイニング 要点30問", "データマイニング 予想問題", "データマイニング 期末 予想問題", "物理の世界と先端技術 講義内課題", "物理の世界と先端技術 小テスト3回目", "物理の世界と先端技術 小テスト4回目"]);
     if (process.argv.includes("--database-final")) {
       await checkOrderedSets(page, context, databaseFinalSets);
       assert.deepEqual(errors, []);
@@ -483,6 +498,12 @@ async function run() {
       await checkOrderedSets(page, context, miningFinalSets);
       assert.deepEqual(errors, []);
       console.log("PASS: mining final and quizzes 3 and 4 order, all 105 answers and references, mobile guides, offline reloads");
+      return;
+    }
+    if (process.argv.includes("--physics-quiz4")) {
+      await checkOrderedSets(page, context, physicsQuiz4Sets);
+      assert.deepEqual(errors, []);
+      console.log("PASS: physics quiz 4, 12 ordered questions, 3 short written answers, mobile guides and offline reload");
       return;
     }
     await startSet(page, "データベース 小テスト");
@@ -951,7 +972,7 @@ async function run() {
     assert.equal(await legacyPage.evaluate(() => filtered().length), 8);
     assert.equal(await legacyPage.locator("#prompt").innerText(), "保存していたFD問題文");
     assert.equal(await legacyPage.evaluate(() => state.progress[filtered()[0].id]), "review");
-    await checkOrderedSets(page, context, [...databaseFinalSets, ...miningFinalSets]);
+    await checkOrderedSets(page, context, [...databaseFinalSets, ...miningFinalSets, ...physicsQuiz4Sets]);
     await checkTextbooks(browser, url);
     await checkChapterPractice(browser, url);
     assert.deepEqual(errors, []);
