@@ -1,0 +1,8 @@
+{
+  "name": "study-quiz-battle",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "start": "node server.cjs", "test": "node --test" },
+  "engines": { "node": ">=22" },
+  "dependencies": { "ws": "^8.18.3" }
+}

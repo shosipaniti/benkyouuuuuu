@@ -1,0 +1,301 @@
+const { randomBytes, randomInt } = require("node:crypto");
+const { createServer } = require("node:http");
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
+const { WebSocket, WebSocketServer } = require("ws");
+const { loadCatalog } = require("./catalog.cjs");
+
+const ROOT = join(__dirname, "..");
+const STUDY_URL = "https://shosipaniti.github.io/benkyouuuuuu/";
+const PUBLIC_ORIGIN = new URL(STUDY_URL).origin;
+const MAX_PLAYERS = 6;
+const ROOM_CODES = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const ROOM_LIFETIME = 45 * 60_000;
+const EMPTY_LIFETIME = 5 * 60_000;
+const MAX_ROOMS = 200;
+const MAX_CLIENTS = 1200;
+const files = {
+  "/battle/": ["battle/index.html", "text/html"],
+  "/battle/client.js": ["battle/client.js", "text/javascript"],
+  "/battle/style.css": ["battle/style.css", "text/css"]
+};
+
+function shuffle(items) {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = randomInt(i + 1);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, development = !process.env.RENDER } = {}) {
+  const rooms = new Map();
+  const sets = [...catalog.values()].map(set => ({ id: set.id, label: set.label, size: set.questions.length }));
+  const http = createServer((req, res) => {
+    const path = req.url.split("?")[0];
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "no-store");
+    if (req.method !== "GET") return res.writeHead(405, { Allow: "GET" }).end();
+    if (path === "/health") {
+      return res.writeHead(200, { "Content-Type": "application/json" })
+        .end(JSON.stringify({ ok: true, service: "study-quiz-battle", rooms: rooms.size, sets: sets.length }));
+    }
+    if (path === "/" || path === "/battle") {
+      return res.writeHead(302, { Location: path === "/" ? STUDY_URL : "/battle/" }).end();
+    }
+    const file = Object.hasOwn(files, path) && files[path];
+    if (!file) return res.writeHead(404).end();
+    res.writeHead(200, { "Content-Type": file[1] + "; charset=utf-8" }).end(readFileSync(join(ROOT, file[0])));
+  });
+  const ws = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+  const allowedOrigins = new Set([PUBLIC_ORIGIN, process.env.RENDER_EXTERNAL_URL].filter(Boolean));
+  const localOrigin = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(?::\d+)?$/;
+  http.on("upgrade", (req, socket, head) => {
+    const origin = req.headers.origin;
+    if (req.url !== "/quiz" || ws.clients.size >= MAX_CLIENTS
+      || !(allowedOrigins.has(origin) || (development && (!origin || localOrigin.test(origin))))) {
+      return socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+    }
+    ws.handleUpgrade(req, socket, head, client => ws.emit("connection", client));
+  });
+
+  const send = (client, data) => {
+    if (client?.readyState === WebSocket.OPEN) client.send(JSON.stringify(data));
+  };
+  const error = (client, message, code = "INVALID") => send(client, { type: "error", code, message });
+  const token = () => randomBytes(24).toString("base64url");
+  const connected = room => [...room.players.values()].filter(player => player.client);
+  const currentQuestion = room => room.deck[room.round];
+
+  function broadcast(room) {
+    const question = currentQuestion(room);
+    const reveal = room.phase === "review";
+    const publicState = {
+      type: "state", code: room.code, host: room.host, phase: room.phase,
+      set: room.set.label, count: room.count, round: room.round + 1,
+      deadline: room.deadline, now: Date.now(),
+      players: [...room.players.values()].map(player => ({
+        id: player.id, name: player.name, online: Boolean(player.client), score: player.score,
+        answered: room.answers.has(player.id)
+      })),
+      question: room.phase === "question" || reveal ? {
+        prompt: question.prompt, choices: question.choices,
+        ...(reveal ? {
+          correct: question.choices.indexOf(question.answer),
+          explanation: question.explanation, reference: question.reference
+        } : {})
+      } : null
+    };
+    for (const player of connected(room)) {
+      send(player.client, { ...publicState, you: player.id, selection: room.answers.get(player.id) ?? null });
+    }
+  }
+
+  function finishRound(room) {
+    if (room.phase !== "question") return;
+    clearTimeout(room.timer);
+    room.deadline = null;
+    room.phase = "review";
+    room.updated = Date.now();
+    const question = currentQuestion(room);
+    for (const [id, choice] of room.answers) {
+      if (question.choices[choice] === question.answer && room.players.has(id)) room.players.get(id).score += 1;
+    }
+    broadcast(room);
+  }
+
+  function beginRound(room) {
+    room.phase = "question";
+    room.answers = new Map();
+    room.deadline = Date.now() + roundMs;
+    room.timer = setTimeout(() => finishRound(room), roundMs);
+    broadcast(room);
+  }
+
+  function updateHost(room) {
+    if (!room.players.get(room.host)?.client) room.host = connected(room)[0]?.id ?? room.host;
+  }
+
+  function detach(client, leave = false) {
+    const session = client.session;
+    if (!session) return;
+    client.session = null;
+    const { room, player } = session;
+    if (player.client !== client) return;
+    player.client = null;
+    room.updated = Date.now();
+    if (leave) {
+      room.players.delete(player.id);
+      room.answers.delete(player.id);
+    }
+    if (!room.players.size) {
+      clearTimeout(room.timer);
+      rooms.delete(room.code);
+      return;
+    }
+    updateHost(room);
+    broadcast(room);
+  }
+
+  function attach(client, room, player) {
+    if (player.client && player.client !== client) {
+      const previous = player.client;
+      previous.session = null;
+      error(previous, "別の画面でこの部屋に入り直しました。", "REPLACED");
+      previous.close(1008);
+    }
+    client.session = { room, player };
+    player.client = client;
+    room.updated = Date.now();
+    updateHost(room);
+    send(client, { type: "joined", code: room.code, token: player.token });
+    broadcast(room);
+  }
+
+  function receive(client, data) {
+    if (data.type === "resume" || data.type === "create" || data.type === "join") {
+      if (client.session) return error(client, "すでに部屋に参加しています。");
+      const code = typeof data.code === "string" ? data.code.trim().toUpperCase() : "";
+      let room = rooms.get(code);
+      if (data.type === "resume") {
+        const player = room && [...room.players.values()].find(player => player.token === data.token);
+        return player ? attach(client, room, player) : error(client, "前の部屋は終了しました。", "NO_SESSION");
+      }
+      const name = typeof data.name === "string" ? data.name.trim() : "";
+      if (!name || [...name].length > 16 || /[\p{Cc}\p{Cf}]/u.test(name)) {
+        return error(client, "名前を1〜16文字で入力してください。");
+      }
+      if (data.type === "create") {
+        const set = catalog.get(data.set);
+        if (!set || ![5, 10].includes(data.count) || data.count > set.questions.length) {
+          return error(client, "問題セットと出題数を選んでください。");
+        }
+        if (rooms.size >= MAX_ROOMS) return error(client, "部屋が混み合っています。時間をおいて試してください。");
+        let newCode;
+        do {
+          newCode = Array.from({ length: 6 }, () => ROOM_CODES[randomInt(ROOM_CODES.length)]).join("");
+        } while (rooms.has(newCode));
+        room = {
+          code: newCode, set, count: data.count, host: null, phase: "lobby", round: -1, deck: [],
+          answers: new Map(), players: new Map(), deadline: null, timer: null, updated: Date.now()
+        };
+        rooms.set(newCode, room);
+      } else {
+        if (!room) return error(client, "部屋が見つかりません。コードを確かめてください。");
+        if (room.phase !== "lobby") return error(client, "対戦が始まっています。次の対戦までお待ちください。");
+        if (room.players.size >= MAX_PLAYERS) return error(client, "この部屋は満員です（最大6人）。");
+      }
+      const player = { id: randomBytes(8).toString("hex"), token: token(), name, score: 0, client: null };
+      room.players.set(player.id, player);
+      return attach(client, room, player);
+    }
+
+    if (!client.session) return error(client, "先に部屋に参加してください。");
+    const { room, player } = client.session;
+    if (data.type === "leave") {
+      detach(client, true);
+      return send(client, { type: "left" });
+    }
+    if (data.type === "answer") {
+      if (room.phase !== "question" || data.round !== room.round + 1) return error(client, "この問題の回答は締め切りました。");
+      if (Date.now() >= room.deadline) {
+        finishRound(room);
+        return error(client, "この問題の回答は締め切りました。");
+      }
+      if (room.answers.has(player.id)) return error(client, "この問題には回答済みです。");
+      if (!Number.isInteger(data.choice) || data.choice < 0 || data.choice >= currentQuestion(room).choices.length) {
+        return error(client, "選択肢を選んでください。");
+      }
+      room.answers.set(player.id, data.choice);
+      if (room.answers.size === room.players.size) finishRound(room);
+      else broadcast(room);
+      return;
+    }
+    if (player.id !== room.host) return error(client, "部屋主だけが操作できます。");
+    if (data.type === "start" && room.phase === "lobby") {
+      if (connected(room).length < 2) return error(client, "対戦には2人以上必要です。");
+      for (const [id, member] of room.players) if (!member.client) room.players.delete(id);
+      room.deck = shuffle(room.set.questions).slice(0, room.count).map(question => ({
+        ...question, choices: shuffle(question.choices)
+      }));
+      room.round = 0;
+      room.updated = Date.now();
+      return beginRound(room);
+    }
+    if (data.type === "next" && room.phase === "review" && data.round === room.round + 1) {
+      room.updated = Date.now();
+      if (room.round + 1 < room.count) {
+        room.round += 1;
+        return beginRound(room);
+      }
+      room.phase = "finished";
+      return broadcast(room);
+    }
+    if (data.type === "restart" && room.phase === "finished") {
+      room.phase = "lobby";
+      room.round = -1;
+      room.deck = [];
+      room.answers.clear();
+      room.updated = Date.now();
+      for (const member of room.players.values()) member.score = 0;
+      return broadcast(room);
+    }
+    return error(client, "今はその操作ができません。");
+  }
+
+  ws.on("connection", client => {
+    client.alive = true;
+    client.on("pong", () => { client.alive = true; });
+    client.on("error", () => client.terminate());
+    client.on("close", () => detach(client));
+    let windowStart = 0;
+    let messages = 0;
+    client.on("message", (raw, binary) => {
+      const now = Date.now();
+      if (now - windowStart >= 10_000) { windowStart = now; messages = 0; }
+      if (++messages > 45) return client.close(1008, "Too many messages");
+      if (binary) return error(client, "対応していないメッセージです。");
+      let data;
+      try { data = JSON.parse(raw.toString()); } catch { return error(client, "送信できませんでした。"); }
+      if (!data || typeof data.type !== "string") return error(client, "送信できませんでした。");
+      receive(client, data);
+    });
+    send(client, { type: "hello", sets, limit: MAX_PLAYERS, seconds: Math.ceil(roundMs / 1000) });
+  });
+
+  const sweep = setInterval(() => {
+    for (const client of ws.clients) {
+      if (!client.alive) { client.terminate(); continue; }
+      client.alive = false;
+      client.ping();
+    }
+    for (const room of rooms.values()) {
+      const expired = Date.now() - room.updated > (connected(room).length ? ROOM_LIFETIME : EMPTY_LIFETIME);
+      if (!expired) continue;
+      clearTimeout(room.timer);
+      rooms.delete(room.code);
+      for (const player of connected(room)) {
+        player.client.session = null;
+        send(player.client, { type: "expired" });
+      }
+    }
+  }, 30_000);
+  sweep.unref();
+
+  function close() {
+    clearInterval(sweep);
+    for (const room of rooms.values()) clearTimeout(room.timer);
+    for (const client of ws.clients) client.terminate();
+    ws.close();
+    return new Promise((resolve, reject) => http.close(err => err ? reject(err) : resolve()));
+  }
+  return { http, close };
+}
+
+if (require.main === module) {
+  const port = Number(process.env.PORT || 4174);
+  createBattleServer().http.listen(port, "0.0.0.0", () => console.log("Study quiz battle listening on " + port));
+}
+
+module.exports = { createBattleServer };

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f4">
+  <title>クイズ対戦 | 汎用学習クイズ</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="client.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="container">
+      <a id="study-link" href="../">← 一人学習に戻る</a>
+      <h1>クイズ対戦</h1>
+      <p id="connection" role="status">対戦サーバーに接続中…</p>
+    </div>
+  </header>
+  <main class="container">
+    <p id="notice" role="status" hidden></p>
+    <section id="entry" aria-label="対戦に参加">
+      <div class="entry-heading">
+        <h2>対戦部屋</h2>
+        <p>2〜6人 · 1問正解で1点</p>
+      </div>
+      <div class="entry-columns">
+        <form id="join-form">
+          <h3>部屋に入る</h3>
+          <label>部屋コード<input id="room-code" name="code" maxlength="6" required pattern="[A-Za-z2-9]{6}" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="例：ABCD23"></label>
+          <label>対戦で使う名前<input name="name" maxlength="16" required autocomplete="nickname"></label>
+          <button class="primary" disabled>参加する</button>
+        </form>
+        <form id="create-form">
+          <h3>部屋を作る</h3>
+          <label>対戦で使う名前<input name="name" maxlength="16" required autocomplete="nickname"></label>
+          <label>問題セット<select id="set" name="set" required></select></label>
+          <label>出題数<select id="count" name="count"></select></label>
+          <button class="primary" disabled>部屋を作る</button>
+        </form>
+      </div>
+    </section>
+    <section id="room" hidden aria-label="対戦部屋">
+      <header class="room-header">
+        <div>
+          <h2 id="set-name"></h2>
+          <div class="invitation"><span>部屋コード <strong id="code"></strong></span><button id="copy" type="button">招待リンクをコピー</button></div>
+        </div>
+        <button id="leave" type="button">退出</button>
+      </header>
+      <div class="room-grid">
+        <section id="game">
+          <div class="game-heading">
+            <h3 id="stage" tabindex="-1"></h3>
+            <span id="timer" hidden></span>
+          </div>
+          <p id="prompt" hidden></p>
+          <form id="answer-form" hidden>
+            <fieldset id="choices" aria-labelledby="prompt"></fieldset>
+            <button id="answer" class="primary" disabled>回答する</button>
+          </form>
+          <div id="review" hidden>
+            <p id="verdict"></p>
+            <p id="explanation" hidden></p>
+            <p id="reference" hidden></p>
+          </div>
+          <p id="waiting" hidden></p>
+          <div id="invite-fallback" hidden>
+            <label>招待リンク<input id="invite-url" readonly></label>
+          </div>
+          <div class="actions">
+            <button class="primary" id="start" type="button" hidden>対戦を始める</button>
+            <button class="primary" id="next" type="button" hidden>次の問題へ</button>
+            <button class="primary" id="restart" type="button" hidden>もう一度対戦する</button>
+          </div>
+        </section>
+        <aside aria-labelledby="score-title">
+          <h3 id="score-title">参加者と得点</h3>
+          <ol id="scores"></ol>
+        </aside>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

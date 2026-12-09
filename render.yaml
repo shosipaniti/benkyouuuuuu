@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: study-quiz-battle
+    runtime: node
+    plan: free
+    buildCommand: npm ci --prefix battle-server
+    startCommand: node battle-server/server.cjs
+    healthCheckPath: /health

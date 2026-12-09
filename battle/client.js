@@ -1,0 +1,301 @@
+"use strict";
+
+const $ = id => document.getElementById(id);
+const official = "https://shosipaniti.github.io/benkyouuuuuu/";
+const oldServer = "wss://chibatoru-online.onrender.com/quiz";
+const endpoint = location.hostname.endsWith(".github.io")
+  ? oldServer
+  : (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/quiz";
+if (!location.hostname.endsWith(".github.io")) $("study-link").href = official;
+
+const url = new URL(location.href);
+const invite = (url.searchParams.get("room") || "").toUpperCase();
+if (/^[A-Z2-9]{6}$/.test(invite)) $("room-code").value = invite;
+const storageKey = "study-quiz-battle-session";
+let session;
+try { session = JSON.parse(sessionStorage.getItem(storageKey)); } catch { session = null; }
+if (invite && session?.code !== invite) session = null;
+
+let socket;
+let active = false;
+let retry = 0;
+let state = null;
+let sets = [];
+let choice = null;
+let sending = false;
+let pending = false;
+let displayedQuestion = "";
+let displayedStage = "";
+let serverOffset = 0;
+
+function saveSession(value) {
+  session = value;
+  try {
+    if (value) sessionStorage.setItem(storageKey, JSON.stringify(value));
+    else sessionStorage.removeItem(storageKey);
+  } catch { /* Browsers can disable tab storage. */ }
+}
+function updateRoomUrl(code) {
+  if (code) url.searchParams.set("room", code);
+  else url.searchParams.delete("room");
+  history.replaceState(null, "", url);
+}
+function notice(text) {
+  $("notice").textContent = text;
+  $("notice").hidden = !text;
+}
+function send(data) {
+  if (!active || socket?.readyState !== WebSocket.OPEN) return false;
+  socket.send(JSON.stringify(data));
+  return true;
+}
+function updateCount() {
+  const previous = $("count").value;
+  const size = sets.find(set => set.id === $("set").value)?.size || 0;
+  $("count").replaceChildren(...[5, 10].filter(count => count <= size)
+    .map(count => new Option(count + "問", count)));
+  if ([...$("count").options].some(option => option.value === previous)) $("count").value = previous;
+}
+function setConnection(ready, text) {
+  active = ready;
+  $("connection").textContent = text;
+  $("join-form").querySelector("button").disabled = !active || pending;
+  $("create-form").querySelector("button").disabled = !active || pending || !sets.length;
+  if (state) render();
+}
+function clearRoom() {
+  saveSession(null);
+  updateRoomUrl("");
+  state = null;
+  sending = false;
+  pending = false;
+  displayedQuestion = "";
+  displayedStage = "";
+  $("room").hidden = true;
+  $("entry").hidden = false;
+  $("invite-fallback").hidden = true;
+  $("join-form").querySelector("button").disabled = !active;
+  $("create-form").querySelector("button").disabled = !active || !sets.length;
+}
+
+function connect() {
+  let acknowledged = false;
+  let replaced = false;
+  let opening;
+  try { opening = new WebSocket(endpoint); } catch {
+    setConnection(false, "対戦サーバーに接続できませんでした。");
+    return;
+  }
+  socket = opening;
+  const timeout = setTimeout(() => {
+    if (!acknowledged) opening.close();
+  }, 15_000);
+
+  opening.addEventListener("message", event => {
+    const data = JSON.parse(event.data);
+    switch (data.type) {
+      case "hello": {
+        acknowledged = true;
+        retry = 0;
+        clearTimeout(timeout);
+        sets = data.sets;
+        const preferred = $("set").value || url.searchParams.get("set");
+        $("set").replaceChildren(...sets.map(set => new Option(set.label, set.id)));
+        if (sets.some(set => set.id === preferred)) $("set").value = preferred;
+        updateCount();
+        pending = Boolean(session);
+        setConnection(true, "対戦サーバーに接続済み");
+        if (session) send({ type: "resume", ...session });
+        break;
+      }
+      case "joined":
+        pending = false;
+        saveSession({ code: data.code, token: data.token });
+        updateRoomUrl(data.code);
+        $("room-code").value = data.code;
+        notice("");
+        break;
+      case "state":
+        if (state?.phase === "question" && data.phase === "review") sending = false;
+        if (data.selection !== null) sending = false;
+        state = data;
+        serverOffset = data.now - Date.now();
+        render();
+        break;
+      case "error":
+        pending = false;
+        sending = false;
+        if (data.code === "REPLACED") replaced = true;
+        if (data.code === "NO_SESSION" || replaced) clearRoom();
+        setConnection(active, $("connection").textContent);
+        notice(data.message);
+        break;
+      case "left":
+      case "expired":
+        clearRoom();
+        notice(data.type === "expired" ? "しばらく操作がなかったため、部屋を閉じました。" : "");
+        break;
+    }
+  });
+  opening.addEventListener("close", () => {
+    clearTimeout(timeout);
+    pending = false;
+    sending = false;
+    if (replaced) {
+      setConnection(false, "別の画面で接続中です。この画面でもう一度使うには再読み込みしてください。");
+      return;
+    }
+    setConnection(false, session
+      ? "接続が切れました。部屋に入り直しています…"
+      : "対戦サーバーに接続中… 起動に1分ほどかかることがあります。");
+    setTimeout(connect, Math.min(12_000, 1000 * 2 ** Math.min(retry++, 4)));
+  });
+}
+function updateTimer() {
+  if (state?.phase !== "question") return;
+  const seconds = Math.max(0, Math.ceil((state.deadline - Date.now() - serverOffset) / 1000));
+  $("timer").textContent = "残り " + seconds + " 秒";
+  $("timer").classList.toggle("urgent", seconds <= 10);
+  $("answer").disabled = !active || sending || choice === null || state.selection !== null || seconds === 0;
+}
+function showText(id, text) {
+  $(id).hidden = !text;
+  $(id).textContent = text || "";
+}
+function render() {
+  if (!state) return;
+  const { phase, players, you, host, round, count, code, question, selection } = state;
+  const owner = you === host;
+  const me = players.find(player => player.id === you);
+  const liveCount = players.filter(player => player.online).length;
+  const stageKey = [code, phase, round].join(":");
+  const stageChanged = stageKey !== displayedStage;
+  const isQuestion = phase === "question";
+  const isReview = phase === "review";
+  const ranks = [...players].sort((a, b) => b.score - a.score);
+  $("entry").hidden = true;
+  $("room").hidden = false;
+  $("set-name").textContent = state.set;
+  $("code").textContent = code;
+  $("leave").disabled = !active;
+  $("copy").hidden = phase !== "lobby";
+  if (phase !== "lobby") $("invite-fallback").hidden = true;
+  $("stage").textContent = phase === "lobby" ? "参加待ち"
+    : phase === "finished" ? "対戦結果"
+    : round + " / " + count + " 問" + (isReview ? " · 答え合わせ" : "");
+  $("timer").hidden = !isQuestion;
+  showText("prompt", question?.prompt);
+  $("answer-form").hidden = !question;
+  $("answer").hidden = !isQuestion;
+  $("review").hidden = !isReview;
+  $("start").hidden = !owner || phase !== "lobby";
+  $("start").disabled = !active || liveCount < 2;
+  $("next").hidden = !owner || !isReview;
+  $("next").disabled = !active;
+  $("next").textContent = round === count ? "結果を見る" : "次の問題へ";
+  $("restart").hidden = !owner || phase !== "finished";
+  $("restart").disabled = !active;
+
+  const questionKey = question ? code + ":" + round + ":" + question.prompt : "";
+  if (displayedQuestion !== questionKey) {
+    displayedQuestion = questionKey;
+    choice = selection;
+    sending = false;
+    $("choices").replaceChildren(...(question?.choices || []).map((text, index) => {
+      const label = document.createElement("label");
+      label.className = "choice";
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "answer";
+      radio.value = index;
+      label.append(radio, document.createTextNode(text));
+      return label;
+    }));
+  }
+  [...$("choices").children].forEach((label, index) => {
+    const input = label.firstChild;
+    input.checked = index === (selection ?? choice);
+    input.disabled = !isQuestion || !active || sending || selection !== null;
+    label.classList.toggle("correct", isReview && index === question.correct);
+    label.classList.toggle("incorrect", isReview && index === selection && index !== question.correct);
+  });
+  if (isReview) {
+    const result = selection === null ? "未回答" : selection === question.correct ? "正解" : "不正解";
+    $("verdict").textContent = result + " ／ 正解：" + question.choices[question.correct];
+    showText("explanation", question.explanation);
+    showText("reference", question.reference);
+  }
+
+  showText("waiting", phase === "lobby" ? liveCount + " / 6人が接続中" + (owner
+    ? (liveCount < 2 ? "。あと1人で対戦できます。" : " · " + count + "問")
+    : "。部屋主が始めるまでお待ちください。")
+    : isQuestion && (selection !== null || sending) ? "全員の回答か時間切れを待っています。"
+    : isReview && !owner ? "部屋主が進めるまでお待ちください。"
+    : phase === "finished" && me ? (me.score === ranks[0].score ? "1位" + (ranks.filter(p => p.score === me.score).length > 1 ? "（同点）" : "") + "！ " : "")
+      + "あなたの得点：" + me.score + " / " + count + "点"
+    : "");
+  $("scores").replaceChildren(...ranks.map(player => {
+    const li = document.createElement("li");
+    const name = document.createElement("strong");
+    const score = document.createElement("span");
+    const meta = document.createElement("span");
+    name.textContent = player.name;
+    score.textContent = player.score + "点";
+    score.className = "score";
+    meta.className = "score-meta";
+    meta.textContent = [player.id === you && "あなた", player.id === host && "部屋主",
+      !player.online ? "接続なし" : isQuestion ? (player.answered ? "回答済み" : "回答待ち") : null]
+      .filter(Boolean).join(" · ");
+    meta.hidden = !meta.textContent;
+    li.append(name, score, meta);
+    return li;
+  }));
+  updateTimer();
+  if (stageChanged) {
+    displayedStage = stageKey;
+    $("stage").focus({ preventScroll: true });
+  }
+}
+
+function enter(event, type) {
+  event.preventDefault();
+  if (pending) return;
+  const fields = new FormData(event.currentTarget);
+  notice("");
+  pending = send({ type, name: fields.get("name"), code: fields.get("code"),
+    set: fields.get("set"), count: Number(fields.get("count")) });
+  setConnection(active, $("connection").textContent);
+}
+$("join-form").addEventListener("submit", event => enter(event, "join"));
+$("create-form").addEventListener("submit", event => enter(event, "create"));
+$("set").addEventListener("change", updateCount);
+$("choices").addEventListener("change", event => { choice = Number(event.target.value); updateTimer(); });
+$("answer-form").addEventListener("submit", event => {
+  event.preventDefault();
+  if (!state || state.phase !== "question" || $("answer").disabled) return;
+  notice("");
+  sending = send({ type: "answer", round: state.round, choice });
+  render();
+});
+for (const id of ["start", "next", "restart", "leave"]) {
+  $(id).addEventListener("click", () => {
+    notice("");
+    send({ type: id, round: state?.round });
+  });
+}
+$("copy").addEventListener("click", async () => {
+  if (!state) return;
+  const link = new URL(location.href);
+  link.search = "";
+  link.searchParams.set("room", state.code);
+  try {
+    await navigator.clipboard.writeText(link.href);
+    notice("招待リンクをコピーしました。");
+  } catch {
+    $("invite-fallback").hidden = false;
+    $("invite-url").value = link.href;
+    $("invite-url").select();
+  }
+});
+setInterval(updateTimer, 250);
+connect();
