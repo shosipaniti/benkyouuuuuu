@@ -9,6 +9,7 @@
       }
     </script>
     <title>汎用学習クイズ</title>
+    <link rel="stylesheet" href="quiz-question.css">
     <style>
       :root {
         color-scheme: light;
@@ -631,14 +632,6 @@
         overflow-wrap: anywhere;
       }
 
-      .question {
-        margin: 0;
-        white-space: pre-line;
-        overflow-wrap: anywhere;
-        font-size: clamp(1.08rem, 2vw, 1.32rem);
-        line-height: 1.8;
-      }
-
       .images {
         display: grid;
         gap: 12px;
@@ -727,7 +720,6 @@
         text-align: center;
       }
 
-      .feedback,
       .answer,
       .data-status,
       .editor-panel {
@@ -743,49 +735,16 @@
         display: block;
       }
 
-      .feedback.ok,
       .data-status.ok {
         border: 1px solid #b7d8c3;
         background: #edf8f0;
         color: var(--ok);
       }
 
-      .feedback.bad,
       .data-status.bad {
         border: 1px solid #efc1b6;
         background: #fff0ec;
         color: var(--bad);
-      }
-
-      .feedback.neutral {
-        border: 1px solid #c8d8e9;
-        background: #f5f8fb;
-        color: #243346;
-      }
-
-      .feedback-answer {
-        margin-top: 10px;
-        border-top: 1px solid currentColor;
-        padding-top: 10px;
-      }
-
-      .feedback-answer-label {
-        font-size: 0.78rem;
-        font-weight: 700;
-      }
-
-      .feedback-answer-value {
-        margin-top: 4px;
-        white-space: pre-line;
-        overflow-wrap: anywhere;
-        font-size: 1.12rem;
-        font-weight: 700;
-      }
-
-      .feedback-explanation .feedback-answer-value {
-        font-size: 0.98rem;
-        font-weight: 600;
-        line-height: 1.55;
       }
 
       .feedback-guide-toggle {

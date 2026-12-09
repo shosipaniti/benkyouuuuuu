@@ -15,6 +15,7 @@ const EMPTY_LIFETIME = 5 * 60_000;
 const MAX_ROOMS = 200;
 const MAX_CLIENTS = 1200;
 const files = {
+  "/quiz-question.css": ["quiz-question.css", "text/css"],
   "/battle/": ["battle/index.html", "text/html"],
   "/battle/client.js": ["battle/client.js", "text/javascript"],
   "/battle/style.css": ["battle/style.css", "text/css"]
@@ -118,7 +119,14 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
       } : null
     };
     for (const player of connected(room)) {
-      send(player.client, { ...publicState, you: player.id, selection: room.answers.get(player.id) ?? null });
+      const state = { ...publicState, you: player.id, selection: room.answers.get(player.id) ?? null };
+      if (room.phase === "finished") {
+        state.missed = player.missed.map(({ index, selection }) => {
+          const { prompt, answer, choices, explanation, reference, set } = room.deck[index];
+          return { round: index + 1, prompt, answer, selection: choices[selection] ?? null, explanation, reference, set };
+        });
+      }
+      send(player.client, state);
     }
   }
 
@@ -129,8 +137,10 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
     room.phase = "review";
     room.updated = Date.now();
     const question = currentQuestion(room);
-    for (const [id, choice] of room.answers) {
-      if (question.choices[choice] === question.answer && room.players.has(id)) room.players.get(id).score += 1;
+    for (const player of room.players.values()) {
+      const selection = room.answers.get(player.id) ?? null;
+      if (question.choices[selection] === question.answer) player.score += 1;
+      else player.missed.push({ index: room.round, selection });
     }
     broadcast(room);
   }
@@ -222,7 +232,7 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
         if (room.phase !== "lobby") return error(client, "対戦が始まっています。次の対戦までお待ちください。");
         if (room.players.size >= MAX_PLAYERS) return error(client, "この部屋は満員です（最大6人）。");
       }
-      const player = { id: randomBytes(8).toString("hex"), token: token(), name, score: 0, client: null };
+      const player = { id: randomBytes(8).toString("hex"), token: token(), name, score: 0, missed: [], client: null };
       room.players.set(player.id, player);
       return attach(client, room, player);
     }
@@ -272,7 +282,10 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
       room.deck = [];
       room.answers.clear();
       room.updated = Date.now();
-      for (const member of room.players.values()) member.score = 0;
+      for (const member of room.players.values()) {
+        member.score = 0;
+        member.missed.length = 0;
+      }
       return broadcast(room);
     }
     return error(client, "今はその操作ができません。");

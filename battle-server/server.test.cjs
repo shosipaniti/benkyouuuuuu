@@ -114,11 +114,19 @@ test("six players finish five shared rounds, one score per answer, no answers be
     const reviews = await Promise.all(players.map(player => player.take("state", s => s.phase === "review")));
     assert.equal(reviews[1].question.correct, correct);
     assert.equal(reviews[1].question.explanation, "解説");
+    assert.ok(!("missed" in reviews[1]));
     assert.equal(reviews[0].players.find(p => p.id === reviews[0].you).score, n);
     host.send({ type: "next", round: n });
   }
   const result = await host.take("state", s => s.phase === "finished");
   assert.deepEqual(result.players.map(p => p.score), [5, 0, 0, 0, 0, 0]);
+  assert.deepEqual(result.missed, []);
+  const guestResult = await players[1].take("state", s => s.phase === "finished");
+  assert.deepEqual(guestResult.missed.map(item => [item.round, item.selection, item.answer]), [
+    [1, "不正解", "正解"], [2, "不正解", "正解"], [3, "不正解", "正解"],
+    [4, "不正解", "正解"], [5, "不正解", "正解"]
+  ]);
+  assert.ok(guestResult.players.every(player => !("missed" in player)));
   host.send({ type: "restart" });
   const reset = await host.take("state", s => s.phase === "lobby");
   assert.ok(reset.players.every(p => p.score === 0));
@@ -187,6 +195,40 @@ test("mixed deck covers both sets, excludes shared questions, and supports a cus
   assert.equal(prompts.size, 12);
   assert.deepEqual(sources, new Set(lobby.sets));
   await host.take("state", s => s.phase === "finished");
+});
+
+test("unanswered questions appear after results and survive a refresh", async t => {
+  const server = await setup(t, { roundMs: 350 });
+  const host = await connect(server.ws);
+  host.send({ type: "create", name: "部屋主", sets: ["fixture"], count: 1 });
+  const { code } = await host.take("joined");
+  const guest = await connect(server.ws);
+  guest.send({ type: "join", code, name: "参加者" });
+  const { token } = await guest.take("joined");
+  host.send({ type: "start" });
+  const play = await host.take("state", s => s.phase === "question");
+  host.send({ type: "answer", round: 1, choice: play.question.choices.indexOf("正解") });
+  await host.take("state", s => s.phase === "review");
+  host.send({ type: "next", round: 1 });
+  const result = await guest.take("state", s => s.phase === "finished");
+  assert.deepEqual(result.missed, [{
+    round: 1, prompt: play.question.prompt, answer: "正解", selection: null,
+    explanation: "解説", reference: "参照", set: "練習問題"
+  }]);
+  const resumed = await connect(server.ws);
+  resumed.send({ type: "resume", code, token });
+  await resumed.take("joined");
+  assert.deepEqual((await resumed.take("state", s => s.phase === "finished")).missed, result.missed);
+  host.send({ type: "restart" });
+  await host.take("state", s => s.phase === "lobby");
+  host.send({ type: "start" });
+  const rematch = await host.take("state", s => s.phase === "question");
+  for (const player of [host, resumed]) {
+    player.send({ type: "answer", round: 1, choice: rematch.question.choices.indexOf("正解") });
+  }
+  await host.take("state", s => s.phase === "review");
+  host.send({ type: "next", round: 1 });
+  assert.deepEqual((await resumed.take("state", s => s.phase === "finished")).missed, []);
 });
 
 test("health endpoint and production browser-origin policy", async t => {

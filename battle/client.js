@@ -189,6 +189,61 @@ function showText(id, text) {
   $(id).hidden = !text;
   $(id).textContent = text || "";
 }
+function reviewDetail({ answer, selection, explanation, reference, set }) {
+  const content = document.createDocumentFragment();
+  const fields = document.createElement("dl");
+  fields.className = "review-detail";
+  for (const [label, value, extraClass] of [
+    ["正解", answer], ["あなたの回答", selection ?? "未回答"], ["解説", explanation, " feedback-explanation"]
+  ]) {
+    if (!value) continue;
+    const field = document.createElement("div");
+    field.className = "feedback-answer" + (extraClass || "");
+    const title = document.createElement("dt");
+    title.className = "feedback-answer-label";
+    title.textContent = label;
+    const detail = document.createElement("dd");
+    detail.className = "feedback-answer-value";
+    detail.textContent = value;
+    field.append(title, detail);
+    fields.append(field);
+  }
+  content.append(fields);
+  for (const [value, variant] of [[set && "出題セット：" + set, "review-set"], [reference, "review-reference"]]) {
+    if (!value) continue;
+    const source = document.createElement("p");
+    source.className = "review-source " + variant;
+    source.textContent = value;
+    content.append(source);
+  }
+  return content;
+}
+
+function renderMissed(missed) {
+  const unanswered = missed.filter(item => item.selection === null).length;
+  $("missed-note").textContent = missed.length
+    ? "不正解 " + (missed.length - unanswered) + "問 ／ 未回答 " + unanswered + "問"
+    : "全問正解です。復習する問題はありません。";
+  $("missed-questions").replaceChildren(...missed.map(item => {
+    const li = document.createElement("li");
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    const label = document.createElement("span");
+    label.className = "missed-label";
+    label.textContent = "第" + item.round + "問 · " + (item.selection === null ? "未回答" : "不正解");
+    const prompt = document.createElement("span");
+    prompt.className = "question missed-prompt";
+    prompt.textContent = item.prompt;
+    const feedback = document.createElement("div");
+    feedback.className = "feedback neutral";
+    feedback.append(reviewDetail(item));
+    summary.append(label, prompt);
+    details.append(summary, feedback);
+    li.append(details);
+    return li;
+  }));
+}
+
 function render() {
   if (!state) return;
   const { phase, players, you, host, round, count, code, question, selection } = state;
@@ -224,6 +279,8 @@ function render() {
   $("answer-form").hidden = !question;
   $("answer").hidden = !isQuestion;
   $("review").hidden = !isReview;
+  $("result-review").hidden = phase !== "finished" || !Array.isArray(state.missed);
+  if (phase === "finished" && stageChanged && Array.isArray(state.missed)) renderMissed(state.missed);
   $("start").hidden = !owner || phase !== "lobby";
   $("start").disabled = !active || liveCount < 2;
   $("next").hidden = !owner || !isReview;
@@ -255,12 +312,15 @@ function render() {
     label.classList.toggle("correct", isReview && index === question.correct);
     label.classList.toggle("incorrect", isReview && index === selection && index !== question.correct);
   });
-  if (isReview) {
-    const result = selection === null ? "未回答" : selection === question.correct ? "正解" : "不正解";
-    $("verdict").textContent = result + " ／ 正解：" + question.choices[question.correct];
-    showText("explanation", question.explanation);
-    showText("reference", question.reference);
-    showText("question-set", state.sets.length > 1 ? "出題セット：" + question.set : "");
+  if (isReview && stageChanged) {
+    const correct = selection === question.correct;
+    $("review").className = "feedback " + (selection === null ? "neutral" : correct ? "ok" : "bad");
+    $("verdict").textContent = selection === null ? "未回答" : correct ? "正解" : "不正解";
+    $("review-detail").replaceChildren(reviewDetail({
+      answer: question.choices[question.correct], selection: question.choices[selection] ?? null,
+      explanation: question.explanation, reference: question.reference,
+      set: state.sets.length > 1 ? question.set : ""
+    }));
   }
 
   showText("waiting", phase === "lobby" ? liveCount + " / 6人が接続中" + (owner
@@ -290,7 +350,7 @@ function render() {
   updateTimer();
   if (stageChanged) {
     displayedStage = stageKey;
-    $("stage").focus({ preventScroll: true });
+    $("stage").focus({ preventScroll: phase !== "finished" });
   }
 }
 

@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7f4">
+  <meta name="theme-color" content="#f7f5ef">
   <title>クイズ対戦 | 汎用学習クイズ</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="../quiz-question.css">
   <script src="client.js" defer></script>
 </head>
 <body>
@@ -63,16 +64,14 @@
             <h3 id="stage" tabindex="-1"></h3>
             <span id="timer" hidden></span>
           </div>
-          <p id="prompt" hidden></p>
+          <p id="prompt" class="question" hidden></p>
           <form id="answer-form" hidden>
             <fieldset id="choices" aria-labelledby="prompt"></fieldset>
             <button id="answer" class="primary" disabled>回答する</button>
           </form>
-          <div id="review" hidden>
-            <p id="verdict"></p>
-            <p id="explanation" hidden></p>
-            <p id="reference" hidden></p>
-            <p id="question-set" hidden></p>
+          <div id="review" class="feedback" hidden>
+            <strong id="verdict"></strong>
+            <div id="review-detail"></div>
           </div>
           <p id="waiting" hidden></p>
           <details id="room-sets" hidden>
@@ -93,6 +92,11 @@
           <ol id="scores"></ol>
         </aside>
       </div>
+      <section id="result-review" aria-labelledby="result-review-title" hidden>
+        <h3 id="result-review-title">復習する問題</h3>
+        <p id="missed-note"></p>
+        <ol id="missed-questions" role="list"></ol>
+      </section>
     </section>
   </main>
 </body>

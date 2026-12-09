@@ -28,3 +28,5 @@ npm start --prefix battle-server
 `https://chibatoru-ws.onrender.com/health` が `"service":"study-quiz-battle"` を返せば、GitHub Pages の対戦画面から接続できます。別のサービス URL に変える場合は `battle/client.js` の公開接続先も変更します。
 
 部屋と得点はメモリ内にのみ保存します。タブの再読み込みや一時切断からは同じ部屋に復帰できますが、サーバーの再起動や再デプロイをまたいで試合は保存されません。部屋コードとニックネームで参加でき、アカウントや戦績は保存しません。
+
+結果画面には、自分の不正解・未回答だけを復習一覧として表示します。

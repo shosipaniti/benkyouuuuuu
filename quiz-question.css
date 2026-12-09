@@ -1,0 +1,60 @@
+.question {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: 1.08rem;
+  line-height: 1.8;
+}
+
+@media (min-width: 1060px) {
+  .question { font-size: 1.32rem; }
+}
+
+.feedback {
+  margin-top: 18px;
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.feedback.ok {
+  border: 1px solid #b7d8c3;
+  background: #edf8f0;
+  color: var(--ok);
+}
+
+.feedback.bad {
+  border: 1px solid #efc1b6;
+  background: #fff0ec;
+  color: var(--bad);
+}
+
+.feedback.neutral {
+  border: 1px solid #c8d8e9;
+  background: #f5f8fb;
+  color: #243346;
+}
+
+.feedback-answer {
+  margin-top: 10px;
+  border-top: 1px solid currentColor;
+  padding-top: 10px;
+}
+
+.feedback-answer-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.feedback-answer-value {
+  margin: 4px 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+
+.feedback-explanation .feedback-answer-value {
+  font-size: 0.98rem;
+  font-weight: 600;
+  line-height: 1.55;
+}
