@@ -1,3 +1,4 @@
+import ast
 import json
 import math
 from pathlib import Path
@@ -17,7 +18,7 @@ console.log(JSON.stringify([
 ]));
 """], cwd=ROOT))
 
-assert [len(database), len(mining)] == [8, 9]
+assert [len(database), len(mining)] == [10, 9]
 for question in database + mining:
     assert not question["images"]
     assert not any(term in question["prompt"] for term in (".csv", "read.csv", "sample.db"))
@@ -44,6 +45,29 @@ with sqlite3.connect(":memory:") as conn:
     # The next month's first order does not count toward the half-open date range.
     conn.execute("INSERT INTO orders VALUES (14, 3, '2026-12-01')")
     assert conn.execute(outer_sql).fetchall()[-1] == ("定規", 0)
+
+    conn.executescript("""
+    ALTER TABLE products ADD price INTEGER;
+    UPDATE products SET price = 180 WHERE id = 3;
+    CREATE TABLE rides(id INTEGER, name TEXT, area TEXT, waiting_time INTEGER);
+    INSERT INTO rides VALUES (1,'スカイ','東',50), (2,'ボート','東',20),
+                             (3,'タワー','西',60), (4,'バス','西',30), (5,'カート','西',10);
+    """)
+    update = database[8]["answer"].splitlines()[0].removeprefix("① ")
+    sql, parameters = map(ast.literal_eval, ast.parse(update).body[0].value.args)
+    for commit in (False, True):
+        conn.execute("BEGIN")
+        conn.execute(sql, parameters)
+        price = "SELECT price FROM products WHERE id = 3"
+        assert conn.execute(price).fetchone() == (240,)
+        if commit:
+            conn.commit()
+        conn.rollback()
+        assert conn.execute(price).fetchone() == ((240 if commit else 180),)
+    groups_sql, above_sql = (part.split("\n結果：")[0][2:]
+                             for part in database[9]["answer"].split("\n\n"))
+    assert sorted(conn.execute(groups_sql).fetchall()) == [("東", 35, 20), ("西", 100/3, 10)]
+    assert conn.execute(above_sql).fetchall() == [("タワー",), ("スカイ",)]
 
 
 def closure(attributes, dependencies):

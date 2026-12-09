@@ -1,4 +1,5 @@
 import argparse
+import ast
 from itertools import product
 import json
 from pathlib import Path
@@ -87,6 +88,49 @@ def check_fd(db, question, relation, columns):
     assert holds == question["answer"].split(" / "), (question["id"], holds)
 
 
+def check_lecture_12(predictions):
+    questions = {q["number"]: q for q in predictions if q["lecture"] == 12}
+    assert len(questions) == 16 and all(not q["images"] for q in questions.values())
+    with sqlite3.connect(":memory:") as db:
+        db.executescript("""
+        CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price INTEGER);
+        INSERT INTO products VALUES (2,'メモ帳',120);
+        CREATE TABLE attractions(id INTEGER, name TEXT, area TEXT, waiting_time INTEGER, fastpass INTEGER);
+        INSERT INTO attractions VALUES (1,'スカイ','北',40,0), (2,'ボート','北',20,1),
+                                       (3,'スター','南',30,0), (4,'シアター','南',10,0);
+        """)
+        bound_select = ast.parse(questions[10]["answer"]).body[0].value
+        assert len(bound_select.args[1].elts) == 1
+        assert db.execute(ast.literal_eval(bound_select.args[0]), (2,)).fetchall() == [("メモ帳",)]
+
+        price = "SELECT price FROM products WHERE id = 2"
+        db.execute("BEGIN")
+        for statement in ast.parse(questions[11]["answer"]).body:
+            sql, parameters = map(ast.literal_eval, statement.value.args)
+            db.execute(sql, parameters)
+        assert db.execute(price).fetchone() == (150,)
+        assert db.execute("SELECT name, price FROM products WHERE id = 4").fetchone() == ("消しゴム", 90)
+        db.rollback()
+        assert db.execute(price).fetchone() == (120,)
+        assert db.execute("SELECT * FROM products WHERE id = 4").fetchone() is None
+        db.execute("BEGIN")
+        db.execute("UPDATE products SET price = 180 WHERE id = 2")
+        db.commit()
+        db.rollback()
+        assert db.execute(price).fetchone() == (180,)
+
+        expected_queries = {
+            13: [("スカイ", 40), ("スター", 30)],
+            14: [("北", 30, 20, 40), ("南", 20, 10, 30)],
+            15: [(1, "スカイ"), (3, "スター")],
+            16: [(2,)],
+        }
+        for number, expected in expected_queries.items():
+            sql = questions[number]["answer"].split("\n\n結果：")[0]
+            rows = db.execute(sql).fetchall()
+            assert (sorted(rows) if number == 14 else rows) == expected, (number, rows)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("sample_db", type=Path, help="Path to the original, unmodified lecture sample.db")
@@ -136,6 +180,7 @@ def main():
         assert sorted(rows) == sorted(map(tuple, check["rows"])), rows
 
     check_lossless_examples()
+    check_lecture_12(predictions)
 
     with sqlite3.connect(args.sample_db.resolve().as_uri() + "?mode=ro", uri=True) as sample:
         for question in predictions:
@@ -154,7 +199,7 @@ def main():
                 cursor = db.execute(check.get("query", question["answer"]))
                 result = cursor.fetchone()[0] if "query" in check else len(cursor.fetchall())
                 assert result == check["sampleResult"], (question["id"], result)
-    print("PASS: quiz 3 functional dependencies, key and SQL; final SQL on fixtures and sample.db; MVD and JD examples")
+    print("PASS: quiz 3 and final SQL, MVD and JD examples, lecture 12 binding, rollback, commit and aggregates")
 
 
 if __name__ == "__main__":

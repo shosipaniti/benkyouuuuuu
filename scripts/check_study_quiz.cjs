@@ -165,7 +165,7 @@ function innerWidthLabel(viewport) {
 }
 
 const databaseFinalSets = [
-  ["データベース 期末 予想問題", "database-final-prediction", "DATABASE_FINAL_PREDICTED_QUESTION_DATA", 63, 2],
+  ["データベース 期末 予想問題", "database-final-prediction", "DATABASE_FINAL_PREDICTED_QUESTION_DATA", 79, 2],
   ["データベース 小テスト3", "database-quiz3", "DATABASE_QUIZ3_QUESTION_DATA", 12, 2],
   ["データベース 小テスト4", "database-quiz4", "DATABASE_QUIZ4_QUESTION_DATA", 15, 0]
 ];
@@ -178,7 +178,7 @@ const physicsQuiz4Sets = [
   ["物理の世界と先端技術 小テスト4回目", "physics-quiz4", "PHYSICS_QUIZ4_QUESTION_DATA", 12, 0]
 ];
 const finalPracticalSets = [
-  ["データベース 期末 実践8問", "database-final-practical", "DATABASE_FINAL_PRACTICAL_QUESTION_DATA", 8, 0],
+  ["データベース 期末 実践10問", "database-final-practical", "DATABASE_FINAL_PRACTICAL_QUESTION_DATA", 10, 0],
   ["データマイニング 期末 実践9問", "data-mining-final-practical", "DATA_MINING_FINAL_PRACTICAL_QUESTION_DATA", 9, 0]
 ];
 
@@ -198,14 +198,19 @@ async function checkOrderedSets(page, context, sets) {
     if (category.endsWith("-final-practical")) {
       assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.number)), Array.from({ length }, (_, i) => i + 1));
       assert.equal(await page.evaluate(() => filtered().every((q) => !q.images.length && !/\.csv|read\.csv|sample\.db/.test(q.prompt))), true);
+      if (category === "database-final-practical") {
+        assert.deepEqual(await page.evaluate(() => filtered().slice(-2).map((q) => q.lecture)), [12, 12]);
+      }
     }
     if (category === "database-final-prediction") {
       assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.lecture)), [
-        ...Array(14).fill(8), ...Array(15).fill(9), ...Array(14).fill(10), ...Array(20).fill(11)
+        ...Array(14).fill(8), ...Array(15).fill(9), ...Array(14).fill(10), ...Array(20).fill(11), ...Array(16).fill(12)
       ]);
       assert.equal(await page.evaluate(() => {
         const guide = window.SECOND_SEMESTER_STUDY_GUIDES[state.activeSet];
-        return filtered().filter((q) => q.lecture === 11).every((q) => guide.questionTabIds[q.id] === "advanced-normalization");
+        return filtered().every((q) =>
+          (q.lecture !== 11 || guide.questionTabIds[q.id] === "advanced-normalization") &&
+          (q.lecture !== 12 || guide.questionTabIds[q.id] === "transactions-sql"));
       }), true);
     }
     if (category === "database-quiz4") {
@@ -494,11 +499,11 @@ async function run() {
     await page.goto(url);
     await page.waitForSelector("#setList .set-card");
     assert.equal(await page.locator("#secondSemesterTab").getAttribute("aria-selected"), "true");
-    assert.deepEqual(await page.locator("#setList h3").allTextContents(), ["データベース 小テスト", "データベース 予想問題", "データベース 期末 予想問題", "データベース 期末 実践8問", "データベース 小テスト3", "データベース 小テスト4", "FD・正規化 練習", "データマイニング 小テスト", "データマイニング 小テスト3", "データマイニング 小テスト4", "データマイニング 要点30問", "データマイニング 予想問題", "データマイニング 期末 予想問題", "データマイニング 期末 実践9問", "物理の世界と先端技術 講義内課題", "物理の世界と先端技術 小テスト3回目", "物理の世界と先端技術 小テスト4回目"]);
+    assert.deepEqual(await page.locator("#setList h3").allTextContents(), ["データベース 小テスト", "データベース 予想問題", "データベース 期末 予想問題", "データベース 期末 実践10問", "データベース 小テスト3", "データベース 小テスト4", "FD・正規化 練習", "データマイニング 小テスト", "データマイニング 小テスト3", "データマイニング 小テスト4", "データマイニング 要点30問", "データマイニング 予想問題", "データマイニング 期末 予想問題", "データマイニング 期末 実践9問", "物理の世界と先端技術 講義内課題", "物理の世界と先端技術 小テスト3回目", "物理の世界と先端技術 小テスト4回目"]);
     if (process.argv.includes("--database-final")) {
       await checkOrderedSets(page, context, databaseFinalSets);
       assert.deepEqual(errors, []);
-      console.log("PASS: database final and quizzes 3 and 4 order, all 90 answers and references, mobile guides, independent progress, offline reload");
+      console.log("PASS: database final and quizzes 3 and 4 order, all 106 answers and references, mobile guides, independent progress, offline reload");
       return;
     }
     if (process.argv.includes("--written-answers")) {
@@ -522,7 +527,7 @@ async function run() {
     if (process.argv.includes("--final-practical")) {
       await checkOrderedSets(page, context, finalPracticalSets);
       assert.deepEqual(errors, []);
-      console.log("PASS: 8 database and 9 mining practical questions, mobile answers, references and offline reload");
+      console.log("PASS: 10 database and 9 mining practical questions, mobile answers, references and offline reload");
       return;
     }
     await startSet(page, "データベース 小テスト");

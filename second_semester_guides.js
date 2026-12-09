@@ -323,7 +323,7 @@
         section("設計案を比べる", ["教室が講座全体で固定なら講座に、各回で変わるなら開催回に置きます。『何に対して値が一つに決まるか』を確かめます。", "SQLite CLIでCSVを既存表へ入れる前に、列順とヘッダの有無を確認します。"])
       ], "解答では、主キーと外部キーに加えて『1行が何を表すか』と『その設計になる要件』まで説明します。")
   ];
-  const finalDefaults = { 8: "normalization", 9: "views", 10: "design-final", 11: "advanced-normalization" };
+  const finalDefaults = { 8: "normalization", 9: "views", 10: "design-final", 11: "advanced-normalization", 12: "transactions-sql" };
   const advancedNormalization = db("advanced-normalization", "第11回 高次正規形",
     [{ lecture: 11, pages: [16, 20, 25, 33, 35, 36, 37, 38, 39, 40, 43, 47, 50, 51, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66] }],
     "表を分けたあと、結合で元の行だけが戻るかを確かめます。第4正規形では独立した二つの一覧を、第5正規形では三つ以上の表が必要な分解も調べます。", [
@@ -332,12 +332,36 @@
       steps("結合従属と5NF｜p.57–62", ["録音表を「楽団と指揮者」「指揮者と曲」の二つに分けると、ある楽団が録音していない曲まで結び付くことがあります。", "「楽団と曲」の表も結合して元の表と一致するなら、そのデータは三表への結合従属を満たします。設計上は、どんな有効なデータでも一致するかを確認します。", "5NFでは、非自明な結合従属の分解先それぞれが元の表のスーパーキーを含むかを見ます。5NFなら4NFとBCNFも満たしますが、逆は成り立つとは限りません。"]),
       steps("演習：注文と製品を照合する｜p.63–66", ["ordersを1行ずつ見て、製品IDがproductsにあるときだけ製品名を取り出します。P8は相手がいないので落ち、別注文のPC100は2件とも残ります。", "注文の数量は日付または製品IDだけでは決まりません。日付と製品IDの組が候補キーです。製品表では製品IDが候補キーです。", "キー制約以外にルールがないなら、キー以外による部分・推移従属や、独立した組み合わせを保証する従属はありません。演習の二表はどちらも2NFから5NFまで満たします。"], "SELECT p.name, o.quantity\nFROM orders o JOIN products p ON o.product_id = p.id;")
     ], "列が複数あるだけで分解できるわけではありません。共通の列で結合し、元にはない行が増えないかを確かめます。");
+  const transactionsSql = db("transactions-sql", "第12回 トランザクション・SQL",
+    [{ lecture: 12, pages: [14, 15, 16, 18, 19, 22, 23, 24, 27, 28, 29, 30, 31, 32, 33, 35, 36, 37, 38, 39, 40, 41, 42, 43, 51, 52, 53, 54, 56, 60, 61, 62, 63, 73, 74, 75, 76] }],
+    "紙の試験では、コードを動かさなくても、変更がどこで確定するか、各SQLがどの行を対象にするかを追えるようにします。", [
+      steps("トランザクションとACID｜p.14–18, 38, 53, 60–63, 74–75", [
+        "コミットは変更を確定し、ロールバックは現在の未確定分を取り消します。同じ接続で読むと、コミット前でも自分の変更は見えます。",
+        "例えば確定済みの120を150へ変更した直後は150、そこでロールバックすると120です。150をコミットした後のロールバックでは150のままです。",
+        "ACIDでは、全部かゼロかが原子性、定めた制約を保つのが一貫性、同時処理が互いに不適切に干渉しないことが独立性、確定後に結果が残るのが耐久性です。"
+      ]),
+      section("ロックと障害回復｜p.19–33, 39–42", [
+        "同じ行を共有どうしでは読めますが、先行または後続のどちらか一方が排他なら両立しません。互いが相手のロック解除を待ち続ける循環がデッドロックです。一方をロールバックすれば、そのロックが解放されます。",
+        "バックアップを戻してから、ログで確定済みの更新を再反映するのがロールフォワードです。未確定の更新を取り消すロールバックと向きが逆です。チェックポイントはDBの更新をディスクに反映する区切りです。",
+        "インデックスは検索のための索引で、データを復旧するログとは用途が違います。"
+      ]),
+      section("分散DBの透過性と2相コミット｜p.34–37, 43", [
+        "格納先の違いを意識せずに扱えるのが透過性です。CAPではネットワークの分断時に、一貫した読み書きと正常ノードによる応答の両方を保証できない制約を扱います。",
+        "2相コミットは、まず各拠点が確定できるかを集め、全拠点がOKなら全体をコミット、一つでもNGなら全体を取り消します。"
+      ]),
+      steps("PythonとSELECTの実践｜p.51–56, 73–76", [
+        "検索や更新は execute() で行います。値は ? の位置に第2引数で渡し、外部から入力された値をSQL文字列に直接つなぎません。1要素のタプルにはカンマが要ります。",
+        "書く順はSELECTで出す列、FROMで表、WHEREで対象行、GROUP BYで集計単位、ORDER BYで出力順です。エリア別の平均は GROUP BY area、全体平均はGROUP BYなしのAVGで求めます。",
+        "全体平均を上回る行は、副問い合わせで全体平均を出して比較します。名前が特定の文字で始まる行はLIKEで絞り、件数はCOUNT(*)で数えます。"
+      ], "cur.execute('UPDATE products SET price = ? WHERE id = ?', (150, 2))\ncon.commit()\n\nSELECT name FROM rides\nWHERE waiting_time > (SELECT AVG(waiting_time) FROM rides);")
+    ], "更新の結果は『同じ接続に見える』と『他の処理にも使えるよう確定した』を区別します。SQLの手計算では、先にどの行が残るかを書き出します。");
+  const databaseExamTabs = [...databaseFinalTabs, advancedNormalization, transactionsSql];
   if (window.DATABASE_FINAL_PREDICTED_QUESTION_DATA) {
-    guides["database-final-prediction"] = guide("データベース工学 期末の要点", [...databaseFinalTabs, advancedNormalization], window.DATABASE_FINAL_PREDICTED_QUESTION_DATA, [], finalDefaults);
+    guides["database-final-prediction"] = guide("データベース工学 期末の要点", databaseExamTabs, window.DATABASE_FINAL_PREDICTED_QUESTION_DATA, [], finalDefaults);
   }
   if (window.DATABASE_FINAL_PRACTICAL_QUESTION_DATA) {
     guides["database-final-practical"] = guide("データベース工学 期末実践の要点",
-      [...databaseFinalTabs, advancedNormalization], window.DATABASE_FINAL_PRACTICAL_QUESTION_DATA,
+      databaseExamTabs, window.DATABASE_FINAL_PRACTICAL_QUESTION_DATA,
       [["views", /スキーマ/]], finalDefaults);
   }
   if (window.DATABASE_QUIZ3_QUESTION_DATA) {
