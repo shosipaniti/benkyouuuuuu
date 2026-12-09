@@ -1,6 +1,7 @@
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const vm = require("node:vm");
+const { isGradableText } = require("./answers.cjs");
 
 const banks = [
   "questions", "predicted_questions", "study_extra_questions",
@@ -59,31 +60,38 @@ function loadCatalog() {
       timeout: 2000
     });
   }
-  const sets = new Map(Object.entries(labels).map(([id, label]) => [id, { id, label, questions: [], seen: new Set() }]));
+  const sets = new Map(Object.entries(labels).map(([id, label]) => [id, { id, label, questions: [], written: [], seen: new Set() }]));
   for (const [key, rows] of Object.entries(context.window)) {
     if (!key.endsWith("_QUESTION_DATA") || !Array.isArray(rows)) continue;
     for (const row of rows) {
       const set = sets.get(row.category || (key === "PREDICTED_QUESTION_DATA" ? "prediction" : "quiz"));
-      if (!set || (row.type || "single") !== "single" || row.images?.length
-        || row.image || typeof row.prompt !== "string" || !row.prompt.trim()
-        || !Array.isArray(row.choices) || row.choices.some(choice => typeof choice !== "string" || !choice.trim())) continue;
-      const choices = Array.from(new Set(row.choices.map(choice => choice.trim())));
+      const type = row.type || "single";
+      if (!set || !["single", "text"].includes(type) || row.images?.length
+        || row.image || typeof row.prompt !== "string" || !row.prompt.trim()) continue;
       const answer = typeof row.answer === "string" ? row.answer.trim() : "";
-      if (choices.length < 2 || !choices.includes(answer)) continue;
+      if (!answer) continue;
       // Avoid references to missing figures, tables or files even if no image was attached.
       const prompt = row.prompt.trim();
       if (/図[表Ａ-ＺA-Z０-９0-9]|(図|表|画像)(を参照|を見て|に示す|から読み)|画像\s*[Ａ-ＺA-Z０-９0-9]|\.(csv|xlsx|db)\b|上の(図|表)|下の(図|表)|前問/.test(prompt)) continue;
-      if (choices.some(choice => /^(上記|以下|下記|いずれ|以上|すべて|全て|どれも)|^[1-9１-９][、と又]|[①②③④⑤⑥]+(と|、)/.test(choice))) continue;
-      const signature = questionKey({ prompt });
+      let choices = [];
+      if (type === "text") {
+        if (!isGradableText(prompt, answer)) continue;
+      } else {
+        if (!Array.isArray(row.choices) || row.choices.some(choice => typeof choice !== "string" || !choice.trim())) continue;
+        choices = Array.from(new Set(row.choices.map(choice => choice.trim())));
+        if (choices.length < 2 || !choices.includes(answer)
+          || choices.some(choice => /^(上記|以下|下記|いずれ|以上|すべて|全て|どれも)|^[1-9１-９][、と又]|[①②③④⑤⑥]+(と|、)/.test(choice))) continue;
+      }
+      const signature = type + ":" + questionKey({ prompt });
       if (set.seen.has(signature)) continue;
       set.seen.add(signature);
-      set.questions.push({
-        prompt, choices, answer, explanation: String(row.explanation || ""),
+      (type === "text" ? set.written : set.questions).push({
+        type, prompt, choices, answer, explanation: String(row.explanation || ""),
         reference: String(row.slideReference || row.reference || "")
       });
     }
   }
-  return new Map([...sets].filter(([, set]) => set.questions.length).map(([id, { seen, ...set }]) => [id, set]));
+  return new Map([...sets].filter(([, set]) => set.questions.length || set.written.length).map(([id, { seen, ...set }]) => [id, set]));
 }
 
 module.exports = { loadCatalog, questionKey };

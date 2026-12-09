@@ -22,6 +22,8 @@ let retry = 0;
 let state = null;
 let sets = [];
 let maxQuestions = 30;
+let roundSeconds = 45;
+let writtenSeconds = 0;
 let checkedSets = new Set();
 let requestedCount = null;
 let choice = null;
@@ -52,17 +54,34 @@ function send(data) {
   socket.send(JSON.stringify(data));
   return true;
 }
+const includeWritten = () => writtenSeconds > 0 && $("allow-written").checked;
+const offeredSets = () => sets.filter(set => set.questions.length || (includeWritten() && set.written?.length));
+const pickedSets = () => offeredSets().filter(set => checkedSets.has(set.id));
+const secondsText = ms => (ms / 1000).toLocaleString("ja-JP", {
+  minimumFractionDigits: 2, maximumFractionDigits: 3
+}) + "秒";
+const comparePlayers = (a, b) => b.score - a.score || (a.totalMs ?? 0) - (b.totalMs ?? 0);
+
 function updateCount() {
-  const size = new Set(sets.filter(set => checkedSets.has(set.id)).flatMap(set => set.questions)).size;
+  const picked = pickedSets();
+  const written = new Set(picked.flatMap(set => set.written || []));
+  const eligible = new Set(picked.flatMap(set => set.questions));
+  if (includeWritten()) for (const id of written) eligible.add(id);
+  const size = eligible.size;
   const limit = Math.min(maxQuestions, size);
-  $("set-summary").textContent = checkedSets.size
-    ? checkedSets.size + "セット選択（" + size + "問）" : "セットを選ぶ";
+  $("set-summary").textContent = picked.length
+    ? picked.length + "セット選択（" + size + "問）" : "セットを選ぶ";
+  $("written-note").textContent = written.size
+    ? "自動採点できる記述 " + written.size + "問 · 選択 " + roundSeconds + "秒／記述 " + writtenSeconds + "秒"
+    : "選んだセットに自動採点できる記述問題はありません。";
   $("count").replaceChildren(...Array.from({ length: limit }, (_, n) => new Option((n + 1) + "問", n + 1)));
-  if (limit) $("count").value = Math.min(limit, requestedCount ?? Math.max(5, checkedSets.size));
+  if (limit) $("count").value = Math.min(limit, requestedCount ?? Math.max(5, picked.length));
   updateEntryControls();
 }
 function updateSetPicker() {
-  $("set-options").replaceChildren(...sets.map(set => {
+  const offered = offeredSets();
+  checkedSets = new Set(offered.filter(set => checkedSets.has(set.id)).map(set => set.id));
+  $("set-options").replaceChildren(...offered.map(set => {
     const label = document.createElement("label");
     const input = document.createElement("input");
     input.type = "checkbox";
@@ -74,9 +93,10 @@ function updateSetPicker() {
   updateCount();
 }
 function updateEntryControls() {
+  const requiresWritten = includeWritten() && !pickedSets().some(set => set.written?.length);
   $("join-form").querySelector("button").disabled = !active || pending;
-  $("create-room").disabled = !active || pending || !$("count").value;
-  $("select-all").disabled = !sets.length || checkedSets.size === sets.length;
+  $("create-room").disabled = !active || pending || !$("count").value || requiresWritten;
+  $("select-all").disabled = checkedSets.size === offeredSets().length;
   $("clear-sets").disabled = !checkedSets.size;
   $("count").disabled = !$("count").value;
 }
@@ -124,11 +144,14 @@ function connect() {
         const initial = !sets.length;
         sets = data.sets;
         maxQuestions = data.maxQuestions;
+        roundSeconds = data.seconds;
+        writtenSeconds = data.writtenSeconds || 0;
+        $("written-setting").hidden = !writtenSeconds;
         if (initial && sets.length) {
-          const preferred = sets.find(set => set.id === url.searchParams.get("set")) || sets[0];
-          checkedSets.add(preferred.id);
+          const offered = offeredSets();
+          const preferred = offered.find(set => set.id === url.searchParams.get("set")) || offered[0];
+          if (preferred) checkedSets.add(preferred.id);
         }
-        checkedSets = new Set(sets.filter(set => checkedSets.has(set.id)).map(set => set.id));
         updateSetPicker();
         pending = Boolean(session);
         setConnection(true, "対戦サーバーに接続済み");
@@ -183,7 +206,8 @@ function updateTimer() {
   const seconds = Math.max(0, Math.ceil((state.deadline - Date.now() - serverOffset) / 1000));
   $("timer").textContent = "残り " + seconds + " 秒";
   $("timer").classList.toggle("urgent", seconds <= 10);
-  $("answer").disabled = !active || sending || choice === null || state.selection !== null || seconds === 0;
+  const selected = state.question?.type === "text" ? $("written-answer").value.trim().length > 0 : choice !== null;
+  $("answer").disabled = !active || sending || !selected || state.selection !== null || seconds === 0;
 }
 function showText(id, text) {
   $(id).hidden = !text;
@@ -254,11 +278,16 @@ function render() {
   const stageChanged = stageKey !== displayedStage;
   const isQuestion = phase === "question";
   const isReview = phase === "review";
-  const ranks = [...players].sort((a, b) => b.score - a.score);
+  const isFinished = phase === "finished";
+  const written = question?.type === "text";
+  const ranks = [...players].sort(comparePlayers);
+  const hasTimes = isFinished && ranks.every(player => Number.isFinite(player.totalMs));
   $("entry").hidden = true;
   $("room").hidden = false;
   $("set-name").textContent = state.sets.length === 1 ? state.sets[0] : "ミックス対戦";
   $("room-sets").hidden = phase !== "lobby";
+  showText("room-rules", phase !== "lobby" ? "" : "選択 " + roundSeconds + "秒"
+    + (state.allowWritten ? " ／ 記述 " + writtenSeconds + "秒" : ""));
   if (phase === "lobby" && stageChanged) {
     $("room-set-count").textContent = "（" + state.sets.length + "セット）";
     $("room-set-list").replaceChildren(...state.sets.map(name => {
@@ -273,12 +302,21 @@ function render() {
   if (phase !== "lobby") $("invite-fallback").hidden = true;
   $("stage").textContent = phase === "lobby" ? "参加待ち"
     : phase === "finished" ? "対戦結果"
-    : round + " / " + count + " 問" + (isReview ? " · 答え合わせ" : "");
+    : round + " / " + count + " 問" + (written ? " · 記述" : "") + (isReview ? " · 答え合わせ" : "");
   $("timer").hidden = !isQuestion;
   showText("prompt", question?.prompt);
   $("answer-form").hidden = !question;
+  $("choices").hidden = Boolean(written);
+  $("written-answer").hidden = !written;
+  $("written-answer").disabled = !isQuestion || !active || sending || selection !== null;
   $("answer").hidden = !isQuestion;
   $("review").hidden = !isReview;
+  $("fastest").hidden = !(isReview && question.fastest);
+  if (isReview && question.fastest) {
+    $("fastest-time").textContent = question.fastest.names.join("・") + " ／ " + secondsText(question.fastest.ms);
+  }
+  $("scoring-note").hidden = !hasTimes;
+  $("score-title").textContent = hasTimes ? "順位と回答合計" : "参加者と得点";
   $("result-review").hidden = phase !== "finished" || !Array.isArray(state.missed);
   if (phase === "finished" && stageChanged && Array.isArray(state.missed)) renderMissed(state.missed);
   $("start").hidden = !owner || phase !== "lobby";
@@ -292,7 +330,8 @@ function render() {
   const questionKey = question ? code + ":" + round + ":" + question.prompt : "";
   if (displayedQuestion !== questionKey) {
     displayedQuestion = questionKey;
-    choice = selection;
+    choice = written ? null : selection;
+    $("written-answer").value = written ? (selection ?? "") : "";
     sending = false;
     $("choices").replaceChildren(...(question?.choices || []).map((text, index) => {
       const label = document.createElement("label");
@@ -305,6 +344,7 @@ function render() {
       return label;
     }));
   }
+  if (written && selection !== null && $("written-answer").value !== selection) $("written-answer").value = selection;
   [...$("choices").children].forEach((label, index) => {
     const input = label.firstChild;
     input.checked = index === (selection ?? choice);
@@ -313,11 +353,12 @@ function render() {
     label.classList.toggle("incorrect", isReview && index === selection && index !== question.correct);
   });
   if (isReview && stageChanged) {
-    const correct = selection === question.correct;
+    const correct = state.correct ?? (selection === question.correct);
     $("review").className = "feedback " + (selection === null ? "neutral" : correct ? "ok" : "bad");
     $("verdict").textContent = selection === null ? "未回答" : correct ? "正解" : "不正解";
     $("review-detail").replaceChildren(reviewDetail({
-      answer: question.choices[question.correct], selection: question.choices[selection] ?? null,
+      answer: written ? question.answer : question.choices[question.correct],
+      selection: written ? selection : question.choices[selection] ?? null,
       explanation: question.explanation, reference: question.reference,
       set: state.sets.length > 1 ? question.set : ""
     }));
@@ -328,7 +369,7 @@ function render() {
     : "。部屋主が始めるまでお待ちください。")
     : isQuestion && (selection !== null || sending) ? "全員の回答か時間切れを待っています。"
     : isReview && !owner ? "部屋主が進めるまでお待ちください。"
-    : phase === "finished" && me ? (me.score === ranks[0].score ? "1位" + (ranks.filter(p => p.score === me.score).length > 1 ? "（同点）" : "") + "！ " : "")
+    : isFinished && me ? (comparePlayers(me, ranks[0]) === 0 ? "1位" + (ranks.filter(p => comparePlayers(p, me) === 0).length > 1 ? "（同率）" : "") + "！ " : "")
       + "あなたの得点：" + me.score + " / " + count + "点"
     : "");
   $("scores").replaceChildren(...ranks.map(player => {
@@ -336,8 +377,17 @@ function render() {
     const name = document.createElement("strong");
     const score = document.createElement("span");
     const meta = document.createElement("span");
-    name.textContent = player.name;
-    score.textContent = player.score + "点";
+    const rank = isFinished ? ranks.findIndex(p => comparePlayers(p, player) === 0) + 1 : 0;
+    name.textContent = (rank ? rank + "位　" : "") + player.name;
+    const points = document.createElement("span");
+    points.textContent = player.score + "点";
+    score.append(points);
+    if (hasTimes) {
+      const time = document.createElement("span");
+      time.className = "score-time";
+      time.textContent = secondsText(player.totalMs);
+      score.append(time);
+    }
     score.className = "score";
     meta.className = "score-meta";
     meta.textContent = [player.id === you && "あなた", player.id === host && "部屋主",
@@ -360,7 +410,7 @@ function enter(event, type) {
   const fields = new FormData(event.currentTarget);
   notice("");
   pending = send({ type, name: fields.get("name"), code: fields.get("code"),
-    ...(type === "create" ? { sets: [...checkedSets], count: Number(fields.get("count")) } : {}) });
+    ...(type === "create" ? { sets: [...checkedSets], count: Number(fields.get("count")), allowWritten: includeWritten() } : {}) });
   setConnection(active, $("connection").textContent);
 }
 $("join-form").addEventListener("submit", event => enter(event, "join"));
@@ -372,7 +422,7 @@ $("set-options").addEventListener("change", event => {
   updateCount();
 });
 $("select-all").addEventListener("click", () => {
-  checkedSets = new Set(sets.map(set => set.id));
+  checkedSets = new Set(offeredSets().map(set => set.id));
   for (const input of $("set-options").querySelectorAll("input")) input.checked = true;
   updateCount();
 });
@@ -382,12 +432,15 @@ $("clear-sets").addEventListener("click", () => {
   updateCount();
 });
 $("count").addEventListener("change", () => { requestedCount = Number($("count").value); });
+$("allow-written").addEventListener("change", updateSetPicker);
+$("written-answer").addEventListener("input", updateTimer);
 $("choices").addEventListener("change", event => { choice = Number(event.target.value); updateTimer(); });
 $("answer-form").addEventListener("submit", event => {
   event.preventDefault();
   if (!state || state.phase !== "question" || $("answer").disabled) return;
   notice("");
-  sending = send({ type: "answer", round: state.round, choice });
+  const picked = state.question?.type === "text" ? { text: $("written-answer").value.trim() } : { choice };
+  sending = send({ type: "answer", round: state.round, ...picked });
   render();
 });
 for (const id of ["start", "next", "restart", "leave"]) {

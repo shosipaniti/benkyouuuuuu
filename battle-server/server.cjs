@@ -4,6 +4,7 @@ const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { WebSocket, WebSocketServer } = require("ws");
 const { loadCatalog, questionKey } = require("./catalog.cjs");
+const { correctText } = require("./answers.cjs");
 
 const ROOT = join(__dirname, "..");
 const STUDY_URL = "https://shosipaniti.github.io/benkyouuuuuu/";
@@ -48,19 +49,32 @@ function makeDeck(sets, count) {
       if (!groups[i].questions.length) groups.splice(i, 1);
     }
   }
+  if (!deck.some(question => question.type === "text")) {
+    const written = shuffle(sets.flatMap(set => set.questions.filter(question => question.type === "text")
+      .map(question => ({ ...question, set: set.label }))))[0];
+    if (written) {
+      const samePrompt = deck.findIndex(question => questionKey(question) === questionKey(written));
+      const sameSet = deck.findIndex(question => question.set === written.set);
+      const replaceIndex = samePrompt >= 0 ? samePrompt : sameSet >= 0 ? sameSet : deck.length - 1;
+      deck[replaceIndex] = written;
+    }
+  }
   return shuffle(deck);
 }
 
-function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, development = !process.env.RENDER } = {}) {
+function createBattleServer({
+  catalog = loadCatalog(), roundMs = 45_000, writtenRoundMs = 120_000, development = !process.env.RENDER
+} = {}) {
   const rooms = new Map();
   const questionNumbers = new Map();
+  const numberFor = question => {
+    const key = questionKey(question);
+    if (!questionNumbers.has(key)) questionNumbers.set(key, questionNumbers.size + 1);
+    return questionNumbers.get(key);
+  };
   const sets = [...catalog.values()].map(set => ({
     id: set.id, label: set.label,
-    questions: set.questions.map(question => {
-      const key = questionKey(question);
-      if (!questionNumbers.has(key)) questionNumbers.set(key, questionNumbers.size + 1);
-      return questionNumbers.get(key);
-    })
+    questions: set.questions.map(numberFor), written: (set.written || []).map(numberFor)
   }));
   const maxQuestions = Math.max(30, sets.length);
   const http = createServer((req, res) => {
@@ -98,6 +112,7 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
   const token = () => randomBytes(24).toString("base64url");
   const connected = room => [...room.players.values()].filter(player => player.client);
   const currentQuestion = room => room.deck[room.round];
+  const answerText = (question, selection) => question.type === "text" ? selection : question.choices[selection] ?? null;
 
   function broadcast(room) {
     const question = currentQuestion(room);
@@ -105,25 +120,31 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
     const publicState = {
       type: "state", code: room.code, host: room.host, phase: room.phase,
       sets: room.sets.map(set => set.label), count: room.count, round: room.round + 1,
-      deadline: room.deadline, now: Date.now(),
+      allowWritten: room.allowWritten, deadline: room.deadline, now: Date.now(),
       players: [...room.players.values()].map(player => ({
         id: player.id, name: player.name, online: Boolean(player.client), score: player.score,
-        answered: room.answers.has(player.id)
+        answered: room.answers.has(player.id),
+        ...(room.phase === "finished" ? { totalMs: player.totalMs } : {})
       })),
       question: room.phase === "question" || reveal ? {
-        prompt: question.prompt, choices: question.choices,
+        type: question.type || "single", prompt: question.prompt, choices: question.choices,
         ...(reveal ? {
           correct: question.choices.indexOf(question.answer),
-          explanation: question.explanation, reference: question.reference, set: question.set
+          ...(question.type === "text" ? { answer: question.answer } : {}),
+          explanation: question.explanation, reference: question.reference, set: question.set,
+          fastest: room.fastest
         } : {})
       } : null
     };
     for (const player of connected(room)) {
-      const state = { ...publicState, you: player.id, selection: room.answers.get(player.id) ?? null };
+      const recorded = room.answers.get(player.id);
+      const state = { ...publicState, you: player.id, selection: recorded?.selection ?? null };
+      if (reveal) state.correct = recorded?.correct ?? false;
       if (room.phase === "finished") {
         state.missed = player.missed.map(({ index, selection }) => {
-          const { prompt, answer, choices, explanation, reference, set } = room.deck[index];
-          return { round: index + 1, prompt, answer, selection: choices[selection] ?? null, explanation, reference, set };
+          const entry = room.deck[index];
+          const { prompt, answer, explanation, reference, set } = entry;
+          return { round: index + 1, prompt, answer, selection: answerText(entry, selection), explanation, reference, set };
         });
       }
       send(player.client, state);
@@ -136,20 +157,31 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
     room.deadline = null;
     room.phase = "review";
     room.updated = Date.now();
-    const question = currentQuestion(room);
+    let fastest = null;
     for (const player of room.players.values()) {
-      const selection = room.answers.get(player.id) ?? null;
-      if (question.choices[selection] === question.answer) player.score += 1;
-      else player.missed.push({ index: room.round, selection });
+      const recorded = room.answers.get(player.id);
+      player.totalMs += recorded?.ms ?? room.limitMs;
+      if (recorded) {
+        if (!fastest || recorded.ms < fastest.ms) fastest = { names: [player.name], ms: recorded.ms };
+        else if (recorded.ms === fastest.ms) fastest.names.push(player.name);
+      }
+      if (recorded?.correct) {
+        player.score += 1;
+      } else {
+        player.missed.push({ index: room.round, selection: recorded?.selection ?? null });
+      }
     }
+    room.fastest = fastest;
     broadcast(room);
   }
 
   function beginRound(room) {
     room.phase = "question";
     room.answers = new Map();
-    room.deadline = Date.now() + roundMs;
-    room.timer = setTimeout(() => finishRound(room), roundMs);
+    room.limitMs = currentQuestion(room).type === "text" ? writtenRoundMs : roundMs;
+    room.startMs = performance.now();
+    room.deadline = Date.now() + room.limitMs;
+    room.timer = setTimeout(() => finishRound(room), room.limitMs);
     broadcast(room);
   }
 
@@ -212,7 +244,16 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
           || new Set(ids).size !== ids.length || ids.some(id => !catalog.has(id))) {
           return error(client, "出題する問題セットを選んでください。");
         }
-        const selectedSets = ids.map(id => catalog.get(id));
+        const allowWritten = data.allowWritten === true;
+        const selectedSets = ids.map(id => {
+          const set = catalog.get(id);
+          return {
+            label: set.label, questions: allowWritten ? [...set.questions, ...(set.written || [])] : set.questions
+          };
+        }).filter(set => set.questions.length);
+        if (allowWritten && !selectedSets.some(set => set.questions.some(question => question.type === "text"))) {
+          return error(client, "選んだセットには自動採点できる記述問題がありません。");
+        }
         const available = new Set(selectedSets.flatMap(set => set.questions.map(questionKey))).size;
         if (!Number.isInteger(data.count) || data.count < 1 || data.count > Math.min(maxQuestions, available)) {
           return error(client, "問題セットと出題数を選んでください。");
@@ -223,7 +264,7 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
           newCode = Array.from({ length: 6 }, () => ROOM_CODES[randomInt(ROOM_CODES.length)]).join("");
         } while (rooms.has(newCode));
         room = {
-          code: newCode, sets: selectedSets, count: data.count, host: null, phase: "lobby", round: -1, deck: [],
+          code: newCode, sets: selectedSets, allowWritten, count: data.count, host: null, phase: "lobby", round: -1, deck: [],
           answers: new Map(), players: new Map(), deadline: null, timer: null, updated: Date.now()
         };
         rooms.set(newCode, room);
@@ -232,7 +273,7 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
         if (room.phase !== "lobby") return error(client, "対戦が始まっています。次の対戦までお待ちください。");
         if (room.players.size >= MAX_PLAYERS) return error(client, "この部屋は満員です（最大6人）。");
       }
-      const player = { id: randomBytes(8).toString("hex"), token: token(), name, score: 0, missed: [], client: null };
+      const player = { id: randomBytes(8).toString("hex"), token: token(), name, score: 0, totalMs: 0, missed: [], client: null };
       room.players.set(player.id, player);
       return attach(client, room, player);
     }
@@ -245,15 +286,21 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
     }
     if (data.type === "answer") {
       if (room.phase !== "question" || data.round !== room.round + 1) return error(client, "この問題の回答は締め切りました。");
-      if (Date.now() >= room.deadline) {
+      const elapsed = performance.now() - room.startMs;
+      if (elapsed >= room.limitMs) {
         finishRound(room);
         return error(client, "この問題の回答は締め切りました。");
       }
       if (room.answers.has(player.id)) return error(client, "この問題には回答済みです。");
-      if (!Number.isInteger(data.choice) || data.choice < 0 || data.choice >= currentQuestion(room).choices.length) {
+      const question = currentQuestion(room);
+      const written = question.type === "text";
+      const selection = written ? (typeof data.text === "string" ? data.text.trim() : "") : data.choice;
+      if (written && (!selection || selection.length > 160)) return error(client, "回答を1〜160文字で入力してください。");
+      if (!written && (!Number.isInteger(selection) || selection < 0 || selection >= question.choices.length)) {
         return error(client, "選択肢を選んでください。");
       }
-      room.answers.set(player.id, data.choice);
+      const correct = written ? correctText(selection, question.answer) : question.choices[selection] === question.answer;
+      room.answers.set(player.id, { selection, ms: Math.floor(elapsed), correct });
       if (room.answers.size === room.players.size) finishRound(room);
       else broadcast(room);
       return;
@@ -284,6 +331,7 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
       room.updated = Date.now();
       for (const member of room.players.values()) {
         member.score = 0;
+        member.totalMs = 0;
         member.missed.length = 0;
       }
       return broadcast(room);
@@ -308,7 +356,10 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
       if (!data || typeof data.type !== "string") return error(client, "送信できませんでした。");
       receive(client, data);
     });
-    send(client, { type: "hello", sets, maxQuestions, limit: MAX_PLAYERS, seconds: Math.ceil(roundMs / 1000) });
+    send(client, {
+      type: "hello", sets, maxQuestions, limit: MAX_PLAYERS,
+      seconds: Math.ceil(roundMs / 1000), writtenSeconds: Math.ceil(writtenRoundMs / 1000)
+    });
   });
 
   const sweep = setInterval(() => {

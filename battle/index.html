@@ -45,6 +45,10 @@
               <div id="set-options"></div>
             </details>
           </fieldset>
+          <div id="written-setting" hidden>
+            <label class="toggle-row"><input id="allow-written" type="checkbox">記述問題も出す</label>
+            <p id="written-note" class="written-note"></p>
+          </div>
           <label>出題数<select id="count" name="count" disabled></select></label>
           <button class="primary" id="create-room" type="submit" disabled>部屋を作る</button>
         </form>
@@ -64,9 +68,11 @@
             <h3 id="stage" tabindex="-1"></h3>
             <span id="timer" hidden></span>
           </div>
+          <p id="fastest" hidden><strong>最速回答</strong><span id="fastest-time"></span></p>
           <p id="prompt" class="question" hidden></p>
           <form id="answer-form" hidden>
             <fieldset id="choices" aria-labelledby="prompt"></fieldset>
+            <textarea id="written-answer" name="answer" rows="2" maxlength="160" aria-label="記述の回答" aria-describedby="prompt" placeholder="回答を入力" hidden></textarea>
             <button id="answer" class="primary" disabled>回答する</button>
           </form>
           <div id="review" class="feedback" hidden>
@@ -74,6 +80,7 @@
             <div id="review-detail"></div>
           </div>
           <p id="waiting" hidden></p>
+          <p id="room-rules" class="written-note" hidden></p>
           <details id="room-sets" hidden>
             <summary>出題セット <span id="room-set-count"></span></summary>
             <ul id="room-set-list"></ul>
@@ -90,6 +97,7 @@
         <aside aria-labelledby="score-title">
           <h3 id="score-title">参加者と得点</h3>
           <ol id="scores"></ol>
+          <p id="scoring-note" class="written-note" hidden>同点は回答合計が短い順。未回答は制限時間で計算します。</p>
         </aside>
       </div>
       <section id="result-review" aria-labelledby="result-review-title" hidden>

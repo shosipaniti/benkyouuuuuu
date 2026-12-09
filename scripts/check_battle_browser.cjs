@@ -9,7 +9,7 @@ async function main() {
   const catalog = loadCatalog();
   const byPrompt = new Map(["database-final-prediction", "data-mining-final-prediction"].flatMap(id =>
     catalog.get(id).questions.map(question => [question.prompt, question])));
-  const server = createBattleServer({ development: true, catalog, roundMs: 5000 });
+  const server = createBattleServer({ development: true, catalog, roundMs: 5000, writtenRoundMs: 12_000 });
   server.http.listen(0, "127.0.0.1");
   await once(server.http, "listening");
   const url = "http://127.0.0.1:" + server.http.address().port + "/battle/";
@@ -48,6 +48,7 @@ async function main() {
     await host.getByRole("button", { name: "対戦を始める" }).click();
     await host.getByRole("radio").first().waitFor();
     await guest.getByRole("radio").first().waitFor();
+    assert.ok(await host.locator("#prompt").evaluate(el => parseInt(getComputedStyle(el).fontSize, 10) >= 22));
     assert.equal(await guest.locator("#prompt").innerText(), await host.locator("#prompt").innerText());
     if (shots) {
       await host.screenshot({ path: join(shots, "battle-desktop.png"), fullPage: true });
@@ -74,6 +75,7 @@ async function main() {
       }
       await host.getByText("答え合わせ", { exact: false }).waitFor();
       await guest.getByText("答え合わせ", { exact: false }).waitFor();
+      assert.match(await guest.locator("#fastest-time").innerText(), /秒$/);
       sources.add(await guest.locator("#review-detail .review-set").innerText());
       assert.equal(await host.locator("#verdict").innerText(), "正解");
       assert.equal(await guest.locator("#verdict").innerText(), ["不正解", "未回答"][round - 1] || "正解");
@@ -105,8 +107,41 @@ async function main() {
     await guest.getByRole("heading", { name: "参加待ち" }).waitFor();
     await guest.getByRole("button", { name: "退出" }).click();
     await guest.getByRole("button", { name: "参加する" }).waitFor();
+    await host.getByRole("button", { name: "退出" }).click();
+    await host.locator("#set-summary").click();
+    await host.getByRole("button", { name: "選択を解除" }).click();
+    await host.getByRole("checkbox", { name: "データマイニング 小テスト4", exact: true }).check();
+    await host.getByRole("checkbox", { name: "記述問題も出す" }).check();
+    await host.locator("#count").selectOption("1");
+    await host.getByRole("button", { name: "部屋を作る" }).click();
+    await host.getByRole("heading", { name: "参加待ち" }).waitFor();
+    await guest.goto(host.url());
+    await guest.locator("#join-form [name=name]").fill("参加者");
+    await guest.getByRole("button", { name: "参加する" }).click();
+    await host.getByRole("button", { name: "対戦を始める" }).click();
+    const input = guest.getByRole("textbox", { name: "記述の回答" });
+    await input.waitFor();
+    assert.match(await guest.locator("#timer").innerText(), /残り 1\d 秒/);
+    assert.equal(await guest.getByRole("radio").count(), 0);
+    const writtenPrompt = await guest.locator("#prompt").textContent();
+    const answer = catalog.get("data-mining-quiz4").written.find(question => question.prompt === writtenPrompt).answer;
+    if (shots) await host.screenshot({ path: join(shots, "battle-written-desktop.png"), fullPage: true });
+    await input.fill(answer);
+    await guest.getByRole("button", { name: "回答する" }).click();
+    await guest.getByText("全員の回答か時間切れを待っています。").waitFor();
+    await host.getByRole("textbox", { name: "記述の回答" }).fill(answer);
+    await host.getByRole("button", { name: "回答する" }).click();
+    await guest.getByText("最速回答", { exact: true }).waitFor();
+    assert.match(await guest.locator("#fastest-time").innerText(), /参加者 ／ .+秒/);
+    if (shots) await guest.screenshot({ path: join(shots, "battle-speed-mobile.png"), fullPage: true });
+    await host.getByRole("button", { name: "結果を見る" }).click();
+    await guest.getByRole("heading", { name: "対戦結果" }).waitFor();
+    assert.match(await guest.locator("#scores li").first().innerText(), /1位.*参加者/);
+    assert.match(await guest.locator("#scores li").last().innerText(), /2位.*部屋主/);
+    assert.equal(await guest.locator("#scores .score-time").count(), 2);
+    assert.match(await guest.locator("#waiting").innerText(), /1位！/);
     assert.deepEqual(errors, []);
-    console.log("Browser battle passed: mobile + desktop, tap choices, private review, reload, rematch and leave");
+    console.log("Browser battle passed: mobile + desktop, taps, written round, private review, fastest time and tiebreak");
   } finally {
     await browser?.close();
     await server.close();

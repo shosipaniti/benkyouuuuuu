@@ -4,6 +4,7 @@ const { once } = require("node:events");
 const { WebSocket } = require("ws");
 const { createBattleServer } = require("./server.cjs");
 const { loadCatalog } = require("./catalog.cjs");
+const { correctText, isGradableText } = require("./answers.cjs");
 
 const fixture = new Map([["fixture", {
   id: "fixture", label: "練習問題",
@@ -15,7 +16,8 @@ const fixture = new Map([["fixture", {
   id: "extra", label: "別のセット",
   questions: ["問題  0", "追加問題 1", "追加問題 2"].map(prompt => ({
     prompt, choices: ["正解", "不正解"], answer: "正解", explanation: "解説", reference: "参照"
-  }))
+  })),
+  written: [{ type: "text", prompt: "計算結果を答えなさい。", choices: [], answer: "1.25", explanation: "計算の解説" }]
 }]]);
 
 function inbox(url) {
@@ -67,13 +69,23 @@ test("built-in decks have unique questions and a valid single answer", () => {
   for (const id of ["database-final-prediction", "data-mining-final-prediction", "database-quiz4", "data-mining-quiz4"]) {
     assert.ok(sets.get(id)?.questions.length >= 10, id);
   }
-  for (const { questions } of sets.values()) {
-    assert.ok(questions.length >= 1);
+  assert.ok(sets.get("data-mining-quiz4").written.length >= 3);
+  for (const { questions, written } of sets.values()) {
+    assert.ok(questions.length + written.length >= 1);
     assert.equal(new Set(questions.map(q => q.prompt)).size, questions.length);
     for (const question of questions) {
       assert.equal(question.choices.filter(choice => question.answer === choice).length, 1);
     }
   }
+});
+
+test("short written answers accept numeric and full-width variations, but not a paraphrased essay", () => {
+  assert.ok(correctText("０．７５０", "0.75"));
+  assert.ok(correctText("−１０", "-10"));
+  assert.ok(correctText("ＡＩ", "ai"));
+  assert.equal(correctText("3/4", "0.75"), false);
+  assert.equal(isGradableText("特徴を説明しなさい。", "例となる説明"), false);
+  assert.equal(isGradableText("答えなさい。", "3"), true);
 });
 
 test("six players finish five shared rounds, one score per answer, no answers before reveal", async t => {
@@ -215,6 +227,7 @@ test("unanswered questions appear after results and survive a refresh", async t 
     round: 1, prompt: play.question.prompt, answer: "正解", selection: null,
     explanation: "解説", reference: "参照", set: "練習問題"
   }]);
+  assert.equal(result.players.find(player => player.id === result.you).totalMs, 350);
   const resumed = await connect(server.ws);
   resumed.send({ type: "resume", code, token });
   await resumed.take("joined");
@@ -229,6 +242,41 @@ test("unanswered questions appear after results and survive a refresh", async t 
   await host.take("state", s => s.phase === "review");
   host.send({ type: "next", round: 1 });
   assert.deepEqual((await resumed.take("state", s => s.phase === "finished")).missed, []);
+});
+
+test("written question is opt-in, gets more time, and reports the fastest answer", async t => {
+  const server = await setup(t, { roundMs: 700, writtenRoundMs: 2000 });
+  const host = inbox(server.ws);
+  const config = await host.take("hello");
+  assert.ok(config.writtenSeconds > config.seconds);
+  assert.equal(config.sets.find(set => set.id === "extra").written.length, 1);
+  host.send({ type: "create", name: "部屋主", sets: ["extra"], count: 4 });
+  assert.match((await host.take("error")).message, /出題数/);
+  host.send({ type: "create", name: "部屋主", sets: ["extra"], count: 1, allowWritten: true });
+  const { code } = await host.take("joined");
+  const guest = await connect(server.ws);
+  guest.send({ type: "join", code, name: "参加者" });
+  await guest.take("joined");
+  host.send({ type: "start" });
+  const play = await guest.take("state", s => s.phase === "question");
+  assert.equal(play.question.type, "text");
+  assert.ok(play.deadline - play.now > 700);
+  assert.ok(!("answer" in play.question) && !("fastest" in play.question));
+  guest.send({ type: "answer", round: 1, text: "  " });
+  assert.match((await guest.take("error")).message, /入力してください/);
+  guest.send({ type: "answer", round: 1, text: "１．２５０" });
+  await guest.take("state", s => s.selection === "１．２５０");
+  await new Promise(resolve => setTimeout(resolve, 20));
+  host.send({ type: "answer", round: 1, text: "1.25", ms: 0 });
+  const review = await host.take("state", s => s.phase === "review");
+  assert.equal(review.question.answer, "1.25");
+  assert.deepEqual(review.question.fastest.names, ["参加者"]);
+  host.send({ type: "next", round: 1 });
+  const result = await host.take("state", s => s.phase === "finished");
+  assert.deepEqual(result.players.map(player => player.score), [1, 1]);
+  const [slower, faster] = result.players.map(player => player.totalMs);
+  assert.equal(faster, review.question.fastest.ms);
+  assert.ok(slower > faster);
 });
 
 test("health endpoint and production browser-origin policy", async t => {
