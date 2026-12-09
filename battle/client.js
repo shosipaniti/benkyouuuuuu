@@ -2,9 +2,9 @@
 
 const $ = id => document.getElementById(id);
 const official = "https://shosipaniti.github.io/benkyouuuuuu/";
-const oldServer = "wss://chibatoru-online.onrender.com/quiz";
+const publicEndpoint = "wss://chibatoru-ws.onrender.com/quiz";
 const endpoint = location.hostname.endsWith(".github.io")
-  ? oldServer
+  ? publicEndpoint
   : (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/quiz";
 if (!location.hostname.endsWith(".github.io")) $("study-link").href = official;
 

@@ -14,7 +14,7 @@ npm start --prefix battle-server
 
 ## 既存の Render Web Service を引き継ぐ
 
-旧サービス `chibatoru-online` の Settings を以下のように変更してデプロイします。新しい有料サービスを作る必要はありません。
+旧サービス `chibatoru-ws` の Settings を以下のように変更してデプロイします。新しい有料サービスを作る必要はありません。
 
 | 設定 | 値 |
 | --- | --- |
@@ -25,6 +25,6 @@ npm start --prefix battle-server
 | Start Command | `node battle-server/server.cjs` |
 | Health Check Path | `/health` |
 
-`https://chibatoru-online.onrender.com/health` が `"service":"study-quiz-battle"` を返せば、GitHub Pages の対戦画面から接続できます。別のサービス URL に変える場合は `battle/client.js` の公開接続先も変更します。
+`https://chibatoru-ws.onrender.com/health` が `"service":"study-quiz-battle"` を返せば、GitHub Pages の対戦画面から接続できます。別のサービス URL に変える場合は `battle/client.js` の公開接続先も変更します。
 
 部屋と得点はメモリ内にのみ保存します。タブの再読み込みや一時切断からは同じ部屋に復帰できますが、サーバーの再起動や再デプロイをまたいで試合は保存されません。部屋コードとニックネームで参加でき、アカウントや戦績は保存しません。
