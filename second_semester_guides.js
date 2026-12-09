@@ -335,6 +335,11 @@
   if (window.DATABASE_FINAL_PREDICTED_QUESTION_DATA) {
     guides["database-final-prediction"] = guide("データベース工学 期末の要点", [...databaseFinalTabs, advancedNormalization], window.DATABASE_FINAL_PREDICTED_QUESTION_DATA, [], finalDefaults);
   }
+  if (window.DATABASE_FINAL_PRACTICAL_QUESTION_DATA) {
+    guides["database-final-practical"] = guide("データベース工学 期末実践の要点",
+      [...databaseFinalTabs, advancedNormalization], window.DATABASE_FINAL_PRACTICAL_QUESTION_DATA,
+      [["views", /スキーマ/]], finalDefaults);
+  }
   if (window.DATABASE_QUIZ3_QUESTION_DATA) {
     guides["database-quiz3"] = guide("データベース工学 小テスト3の要点", databaseFinalTabs, window.DATABASE_QUIZ3_QUESTION_DATA, [], finalDefaults);
   }
@@ -426,6 +431,12 @@
     ];
     guides["data-mining-final-prediction"] = guide("データマイニング 期末の要点", tabs, window.DATA_MINING_FINAL_PREDICTED_QUESTION_DATA, [],
       { 8: "estimation-logistic", 9: "association-rules", 10: "decision-forest", 11: "importance-svm" });
+    if (window.DATA_MINING_FINAL_PRACTICAL_QUESTION_DATA) {
+      const practiceTabs = [miningTabs.find((tab) => tab.id === "slides"), ...tabs];
+      guides["data-mining-final-practical"] = guide("データマイニング 期末実践の要点", practiceTabs,
+        window.DATA_MINING_FINAL_PRACTICAL_QUESTION_DATA, [],
+        { 3: "slides", 8: "estimation-logistic", 9: "association-rules", 10: "decision-forest", 11: "importance-svm" });
+    }
     if (window.DATA_MINING_QUIZ3_QUESTION_DATA) {
       const quizTabs = [tabs[0], ...["clustering", "pca", "cross"].map((id) => miningTabs.find((tab) => tab.id === id))];
       guides["data-mining-quiz3"] = guide("データマイニング 小テスト3の要点", quizTabs, window.DATA_MINING_QUIZ3_QUESTION_DATA, [],

@@ -1331,6 +1331,7 @@
     <script src="data_mining_prediction_questions.js"></script>
     <script src="data_mining_final_questions.js"></script>
     <script src="data_mining_compact_questions.js"></script>
+    <script src="final_practical_questions.js"></script>
     <script src="physics_questions.js"></script>
     <script src="physics_quiz3_questions.js"></script>
     <script src="physics_quiz4_questions.js"></script>
@@ -1359,6 +1360,7 @@
       defaultCategoryLabels["database-quiz"] = "データベース 小テスト";
       defaultCategoryLabels["database-prediction"] = "データベース 予想問題";
       defaultCategoryLabels["database-final-prediction"] = "データベース 期末 予想問題";
+      defaultCategoryLabels["database-final-practical"] = "データベース 期末 実践8問";
       defaultCategoryLabels["database-quiz3"] = "データベース 小テスト3";
       defaultCategoryLabels["database-quiz4"] = "データベース 小テスト4";
       defaultCategoryLabels["database-fd-practice"] = "FD・正規化 練習";
@@ -1367,12 +1369,13 @@
       defaultCategoryLabels["data-mining-quiz4"] = "データマイニング 小テスト4";
       defaultCategoryLabels["data-mining-prediction"] = "データマイニング 予想問題";
       defaultCategoryLabels["data-mining-final-prediction"] = "データマイニング 期末 予想問題";
+      defaultCategoryLabels["data-mining-final-practical"] = "データマイニング 期末 実践9問";
       defaultCategoryLabels["data-mining-compact"] = "データマイニング 要点30問";
       defaultCategoryLabels["textbook-practice"] = "教科書の練習";
       defaultCategoryLabels["physics-advanced"] = "物理の世界と先端技術 講義内課題";
       defaultCategoryLabels["physics-quiz3"] = "物理の世界と先端技術 小テスト3回目";
       defaultCategoryLabels["physics-quiz4"] = "物理の世界と先端技術 小テスト4回目";
-      const secondSemesterCategories = ["database-quiz", "database-prediction", "database-final-prediction", "database-quiz3", "database-quiz4", "database-fd-practice", "data-mining-quiz", "data-mining-quiz3", "data-mining-quiz4", "data-mining-compact", "data-mining-prediction", "data-mining-final-prediction", "physics-advanced", "physics-quiz3", "physics-quiz4"];
+      const secondSemesterCategories = ["database-quiz", "database-prediction", "database-final-prediction", "database-final-practical", "database-quiz3", "database-quiz4", "database-fd-practice", "data-mining-quiz", "data-mining-quiz3", "data-mining-quiz4", "data-mining-compact", "data-mining-prediction", "data-mining-final-prediction", "data-mining-final-practical", "physics-advanced", "physics-quiz3", "physics-quiz4"];
       defaultCategoryOrder.unshift(...secondSemesterCategories);
       const defaultCategorySemesters = Object.fromEntries(defaultCategoryOrder.map((category) => [category, secondSemesterCategories.includes(category) ? "second" : "first"]));
       let categoryLabels = loadCategoryLabels();
@@ -1385,6 +1388,7 @@
       const databaseQuestions = normalize(window.DATABASE_QUESTION_DATA || [], "database-quiz");
       const databasePredictedQuestions = normalize(window.DATABASE_PREDICTED_QUESTION_DATA || [], "database-prediction");
       const databaseFinalPredictedQuestions = normalize(window.DATABASE_FINAL_PREDICTED_QUESTION_DATA || [], "database-final-prediction");
+      const databaseFinalPracticalQuestions = normalize(window.DATABASE_FINAL_PRACTICAL_QUESTION_DATA || [], "database-final-practical");
       const databaseQuiz3Questions = normalize(window.DATABASE_QUIZ3_QUESTION_DATA || [], "database-quiz3");
       const databaseQuiz4Questions = normalize(window.DATABASE_QUIZ4_QUESTION_DATA || [], "database-quiz4");
       const databaseFdPracticeQuestions = normalize(window.DATABASE_FD_PRACTICE_QUESTION_DATA || [], "database-fd-practice");
@@ -1393,6 +1397,7 @@
       const dataMiningQuiz4Questions = normalize(window.DATA_MINING_QUIZ4_QUESTION_DATA || [], "data-mining-quiz4");
       const dataMiningPredictedQuestions = normalize(window.DATA_MINING_PREDICTED_QUESTION_DATA || [], "data-mining-prediction");
       const dataMiningFinalPredictedQuestions = normalize(window.DATA_MINING_FINAL_PREDICTED_QUESTION_DATA || [], "data-mining-final-prediction");
+      const dataMiningFinalPracticalQuestions = normalize(window.DATA_MINING_FINAL_PRACTICAL_QUESTION_DATA || [], "data-mining-final-practical");
       const dataMiningCompactQuestions = normalize(window.DATA_MINING_COMPACT_QUESTION_DATA || [], "data-mining-compact");
       const physicsQuestions = normalize(window.PHYSICS_ADVANCED_QUESTION_DATA || [], "physics-advanced");
       const physicsQuiz3Questions = normalize(window.PHYSICS_QUIZ3_QUESTION_DATA || [], "physics-quiz3");
@@ -1400,7 +1405,7 @@
       let importedQuestions = loadImportedQuestions();
       let questionEdits = loadQuestionEdits();
       let deletedQuestionIds = new Set(loadDeletedQuestionIds());
-      const builtInQuestions = [...quizQuestions, ...predictedQuestions, ...extraQuestions, ...databaseQuestions, ...databasePredictedQuestions, ...databaseFinalPredictedQuestions, ...databaseQuiz3Questions, ...databaseQuiz4Questions, ...databaseFdPracticeQuestions, ...dataMiningQuestions, ...dataMiningQuiz3Questions, ...dataMiningQuiz4Questions, ...dataMiningPredictedQuestions, ...dataMiningFinalPredictedQuestions, ...dataMiningCompactQuestions, ...physicsQuestions, ...physicsQuiz3Questions, ...physicsQuiz4Questions];
+      const builtInQuestions = [...quizQuestions, ...predictedQuestions, ...extraQuestions, ...databaseQuestions, ...databasePredictedQuestions, ...databaseFinalPredictedQuestions, ...databaseFinalPracticalQuestions, ...databaseQuiz3Questions, ...databaseQuiz4Questions, ...databaseFdPracticeQuestions, ...dataMiningQuestions, ...dataMiningQuiz3Questions, ...dataMiningQuiz4Questions, ...dataMiningPredictedQuestions, ...dataMiningFinalPredictedQuestions, ...dataMiningFinalPracticalQuestions, ...dataMiningCompactQuestions, ...physicsQuestions, ...physicsQuiz3Questions, ...physicsQuiz4Questions];
       let allQuestions = visibleQuestions(applyQuestionEdits([...builtInQuestions, ...importedQuestions]));
       let validationIssues = validate(allQuestions);
       let semesterActiveSets = loadSemesterActiveSets();
