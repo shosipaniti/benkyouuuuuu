@@ -11,6 +11,11 @@ const fixture = new Map([["fixture", {
     prompt: "問題 " + n, choices: ["正解", "不正解"], answer: "正解",
     explanation: "解説", reference: "参照"
   }))
+}], ["extra", {
+  id: "extra", label: "別のセット",
+  questions: ["問題  0", "追加問題 1", "追加問題 2"].map(prompt => ({
+    prompt, choices: ["正解", "不正解"], answer: "正解", explanation: "解説", reference: "参照"
+  }))
 }]]);
 
 function inbox(url) {
@@ -53,7 +58,7 @@ async function connect(url) {
   return box;
 }
 async function create(host) {
-  host.send({ type: "create", name: "部屋主", set: "fixture", count: 5 });
+  host.send({ type: "create", name: "部屋主", sets: ["fixture"], count: 5 });
   return host.take("joined");
 }
 
@@ -63,7 +68,7 @@ test("built-in decks have unique questions and a valid single answer", () => {
     assert.ok(sets.get(id)?.questions.length >= 10, id);
   }
   for (const { questions } of sets.values()) {
-    assert.ok(questions.length >= 5);
+    assert.ok(questions.length >= 1);
     assert.equal(new Set(questions.map(q => q.prompt)).size, questions.length);
     for (const question of questions) {
       assert.equal(question.choices.filter(choice => question.answer === choice).length, 1);
@@ -145,6 +150,43 @@ test("disconnected player resumes, host is handed over, timeout reveals unanswer
   guest.send({ type: "next", round: 1 });
   const second = await resumed.take("state", s => s.phase === "question" && s.round === 2);
   assert.equal(second.host, started.you);
+});
+
+test("mixed deck covers both sets, excludes shared questions, and supports a custom count", async t => {
+  const server = await setup(t);
+  const host = inbox(server.ws);
+  const hello = await host.take("hello");
+  assert.equal(hello.sets[0].questions[0], hello.sets[1].questions[0]);
+  host.send({ type: "create", name: "部屋主", sets: [], count: 12 });
+  assert.match((await host.take("error")).message, /セットを選んで/);
+  host.send({ type: "create", name: "部屋主", sets: ["fixture", "other"], count: 12 });
+  assert.match((await host.take("error")).message, /セットを選んで/);
+  host.send({ type: "create", name: "部屋主", sets: ["fixture", "extra"], count: 13 });
+  assert.match((await host.take("error")).message, /出題数/);
+  host.send({ type: "create", name: "部屋主", sets: ["fixture", "extra"], count: 12 });
+  const { code } = await host.take("joined");
+  const guest = await connect(server.ws);
+  guest.send({ type: "join", name: "参加者", code });
+  await guest.take("joined");
+  const lobby = await guest.take("state", s => s.phase === "lobby");
+  assert.deepEqual(lobby.sets, ["練習問題", "別のセット"]);
+  assert.equal(lobby.count, 12);
+  host.send({ type: "start" });
+  const prompts = new Set();
+  const sources = new Set();
+  for (let round = 1; round <= 12; round += 1) {
+    const state = await host.take("state", s => s.phase === "question" && s.round === round);
+    const signature = state.question.prompt.replace(/\s+/g, "");
+    assert.ok(!prompts.has(signature), state.question.prompt);
+    prompts.add(signature);
+    for (const player of [host, guest]) player.send({ type: "answer", round, choice: 0 });
+    const review = await host.take("state", s => s.phase === "review" && s.round === round);
+    sources.add(review.question.set);
+    host.send({ type: "next", round });
+  }
+  assert.equal(prompts.size, 12);
+  assert.deepEqual(sources, new Set(lobby.sets));
+  await host.take("state", s => s.phase === "finished");
 });
 
 test("health endpoint and production browser-origin policy", async t => {

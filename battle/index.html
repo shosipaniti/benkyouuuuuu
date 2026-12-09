@@ -33,9 +33,19 @@
         <form id="create-form">
           <h3>部屋を作る</h3>
           <label>対戦で使う名前<input name="name" maxlength="16" required autocomplete="nickname"></label>
-          <label>問題セット<select id="set" name="set" required></select></label>
-          <label>出題数<select id="count" name="count"></select></label>
-          <button class="primary" disabled>部屋を作る</button>
+          <fieldset id="set-picker">
+            <legend>問題セット</legend>
+            <details>
+              <summary id="set-summary">セットを選ぶ</summary>
+              <div class="set-controls">
+                <button id="select-all" type="button" disabled>すべて選択</button>
+                <button id="clear-sets" type="button" disabled>選択を解除</button>
+              </div>
+              <div id="set-options"></div>
+            </details>
+          </fieldset>
+          <label>出題数<select id="count" name="count" disabled></select></label>
+          <button class="primary" id="create-room" type="submit" disabled>部屋を作る</button>
         </form>
       </div>
     </section>
@@ -62,8 +72,13 @@
             <p id="verdict"></p>
             <p id="explanation" hidden></p>
             <p id="reference" hidden></p>
+            <p id="question-set" hidden></p>
           </div>
           <p id="waiting" hidden></p>
+          <details id="room-sets" hidden>
+            <summary>出題セット <span id="room-set-count"></span></summary>
+            <ul id="room-set-list"></ul>
+          </details>
           <div id="invite-fallback" hidden>
             <label>招待リンク<input id="invite-url" readonly></label>
           </div>

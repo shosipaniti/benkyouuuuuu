@@ -21,6 +21,9 @@ let active = false;
 let retry = 0;
 let state = null;
 let sets = [];
+let maxQuestions = 30;
+let checkedSets = new Set();
+let requestedCount = null;
 let choice = null;
 let sending = false;
 let pending = false;
@@ -50,17 +53,37 @@ function send(data) {
   return true;
 }
 function updateCount() {
-  const previous = $("count").value;
-  const size = sets.find(set => set.id === $("set").value)?.size || 0;
-  $("count").replaceChildren(...[5, 10].filter(count => count <= size)
-    .map(count => new Option(count + "問", count)));
-  if ([...$("count").options].some(option => option.value === previous)) $("count").value = previous;
+  const size = new Set(sets.filter(set => checkedSets.has(set.id)).flatMap(set => set.questions)).size;
+  const limit = Math.min(maxQuestions, size);
+  $("set-summary").textContent = checkedSets.size
+    ? checkedSets.size + "セット選択（" + size + "問）" : "セットを選ぶ";
+  $("count").replaceChildren(...Array.from({ length: limit }, (_, n) => new Option((n + 1) + "問", n + 1)));
+  if (limit) $("count").value = Math.min(limit, requestedCount ?? Math.max(5, checkedSets.size));
+  updateEntryControls();
+}
+function updateSetPicker() {
+  $("set-options").replaceChildren(...sets.map(set => {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = set.id;
+    input.checked = checkedSets.has(set.id);
+    label.append(input, document.createTextNode(set.label));
+    return label;
+  }));
+  updateCount();
+}
+function updateEntryControls() {
+  $("join-form").querySelector("button").disabled = !active || pending;
+  $("create-room").disabled = !active || pending || !$("count").value;
+  $("select-all").disabled = !sets.length || checkedSets.size === sets.length;
+  $("clear-sets").disabled = !checkedSets.size;
+  $("count").disabled = !$("count").value;
 }
 function setConnection(ready, text) {
   active = ready;
   $("connection").textContent = text;
-  $("join-form").querySelector("button").disabled = !active || pending;
-  $("create-form").querySelector("button").disabled = !active || pending || !sets.length;
+  updateEntryControls();
   if (state) render();
 }
 function clearRoom() {
@@ -74,8 +97,8 @@ function clearRoom() {
   $("room").hidden = true;
   $("entry").hidden = false;
   $("invite-fallback").hidden = true;
-  $("join-form").querySelector("button").disabled = !active;
-  $("create-form").querySelector("button").disabled = !active || !sets.length;
+  $("room-sets").open = false;
+  updateEntryControls();
 }
 
 function connect() {
@@ -98,11 +121,15 @@ function connect() {
         acknowledged = true;
         retry = 0;
         clearTimeout(timeout);
+        const initial = !sets.length;
         sets = data.sets;
-        const preferred = $("set").value || url.searchParams.get("set");
-        $("set").replaceChildren(...sets.map(set => new Option(set.label, set.id)));
-        if (sets.some(set => set.id === preferred)) $("set").value = preferred;
-        updateCount();
+        maxQuestions = data.maxQuestions;
+        if (initial && sets.length) {
+          const preferred = sets.find(set => set.id === url.searchParams.get("set")) || sets[0];
+          checkedSets.add(preferred.id);
+        }
+        checkedSets = new Set(sets.filter(set => checkedSets.has(set.id)).map(set => set.id));
+        updateSetPicker();
         pending = Boolean(session);
         setConnection(true, "対戦サーバーに接続済み");
         if (session) send({ type: "resume", ...session });
@@ -175,7 +202,16 @@ function render() {
   const ranks = [...players].sort((a, b) => b.score - a.score);
   $("entry").hidden = true;
   $("room").hidden = false;
-  $("set-name").textContent = state.set;
+  $("set-name").textContent = state.sets.length === 1 ? state.sets[0] : "ミックス対戦";
+  $("room-sets").hidden = phase !== "lobby";
+  if (phase === "lobby" && stageChanged) {
+    $("room-set-count").textContent = "（" + state.sets.length + "セット）";
+    $("room-set-list").replaceChildren(...state.sets.map(name => {
+      const li = document.createElement("li");
+      li.textContent = name;
+      return li;
+    }));
+  }
   $("code").textContent = code;
   $("leave").disabled = !active;
   $("copy").hidden = phase !== "lobby";
@@ -224,6 +260,7 @@ function render() {
     $("verdict").textContent = result + " ／ 正解：" + question.choices[question.correct];
     showText("explanation", question.explanation);
     showText("reference", question.reference);
+    showText("question-set", state.sets.length > 1 ? "出題セット：" + question.set : "");
   }
 
   showText("waiting", phase === "lobby" ? liveCount + " / 6人が接続中" + (owner
@@ -263,12 +300,28 @@ function enter(event, type) {
   const fields = new FormData(event.currentTarget);
   notice("");
   pending = send({ type, name: fields.get("name"), code: fields.get("code"),
-    set: fields.get("set"), count: Number(fields.get("count")) });
+    ...(type === "create" ? { sets: [...checkedSets], count: Number(fields.get("count")) } : {}) });
   setConnection(active, $("connection").textContent);
 }
 $("join-form").addEventListener("submit", event => enter(event, "join"));
 $("create-form").addEventListener("submit", event => enter(event, "create"));
-$("set").addEventListener("change", updateCount);
+$("set-options").addEventListener("change", event => {
+  const input = event.target;
+  if (input.checked) checkedSets.add(input.value);
+  else checkedSets.delete(input.value);
+  updateCount();
+});
+$("select-all").addEventListener("click", () => {
+  checkedSets = new Set(sets.map(set => set.id));
+  for (const input of $("set-options").querySelectorAll("input")) input.checked = true;
+  updateCount();
+});
+$("clear-sets").addEventListener("click", () => {
+  checkedSets.clear();
+  for (const input of $("set-options").querySelectorAll("input")) input.checked = false;
+  updateCount();
+});
+$("count").addEventListener("change", () => { requestedCount = Number($("count").value); });
 $("choices").addEventListener("change", event => { choice = Number(event.target.value); updateTimer(); });
 $("answer-form").addEventListener("submit", event => {
   event.preventDefault();

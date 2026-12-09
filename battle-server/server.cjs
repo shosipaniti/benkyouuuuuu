@@ -3,7 +3,7 @@ const { createServer } = require("node:http");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { WebSocket, WebSocketServer } = require("ws");
-const { loadCatalog } = require("./catalog.cjs");
+const { loadCatalog, questionKey } = require("./catalog.cjs");
 
 const ROOT = join(__dirname, "..");
 const STUDY_URL = "https://shosipaniti.github.io/benkyouuuuuu/";
@@ -29,9 +29,39 @@ function shuffle(items) {
   return result;
 }
 
+function makeDeck(sets, count) {
+  const groups = shuffle(sets).map(set => ({ label: set.label, questions: shuffle(set.questions) }));
+  if (count >= groups.length) groups.sort((a, b) => a.questions.length - b.questions.length);
+  const seen = new Set();
+  const deck = [];
+  while (deck.length < count && groups.length) {
+    for (const group of groups) {
+      while (group.questions.length && seen.has(questionKey(group.questions.at(-1)))) group.questions.pop();
+      if (!group.questions.length) continue;
+      const question = group.questions.pop();
+      seen.add(questionKey(question));
+      deck.push({ ...question, choices: shuffle(question.choices), set: group.label });
+      if (deck.length === count) break;
+    }
+    for (let i = groups.length - 1; i >= 0; i -= 1) {
+      if (!groups[i].questions.length) groups.splice(i, 1);
+    }
+  }
+  return shuffle(deck);
+}
+
 function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, development = !process.env.RENDER } = {}) {
   const rooms = new Map();
-  const sets = [...catalog.values()].map(set => ({ id: set.id, label: set.label, size: set.questions.length }));
+  const questionNumbers = new Map();
+  const sets = [...catalog.values()].map(set => ({
+    id: set.id, label: set.label,
+    questions: set.questions.map(question => {
+      const key = questionKey(question);
+      if (!questionNumbers.has(key)) questionNumbers.set(key, questionNumbers.size + 1);
+      return questionNumbers.get(key);
+    })
+  }));
+  const maxQuestions = Math.max(30, sets.length);
   const http = createServer((req, res) => {
     const path = req.url.split("?")[0];
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -48,7 +78,7 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
     if (!file) return res.writeHead(404).end();
     res.writeHead(200, { "Content-Type": file[1] + "; charset=utf-8" }).end(readFileSync(join(ROOT, file[0])));
   });
-  const ws = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+  const ws = new WebSocketServer({ noServer: true, maxPayload: 4096 });
   const allowedOrigins = new Set([PUBLIC_ORIGIN, process.env.RENDER_EXTERNAL_URL].filter(Boolean));
   const localOrigin = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(?::\d+)?$/;
   http.on("upgrade", (req, socket, head) => {
@@ -73,7 +103,7 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
     const reveal = room.phase === "review";
     const publicState = {
       type: "state", code: room.code, host: room.host, phase: room.phase,
-      set: room.set.label, count: room.count, round: room.round + 1,
+      sets: room.sets.map(set => set.label), count: room.count, round: room.round + 1,
       deadline: room.deadline, now: Date.now(),
       players: [...room.players.values()].map(player => ({
         id: player.id, name: player.name, online: Boolean(player.client), score: player.score,
@@ -83,7 +113,7 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
         prompt: question.prompt, choices: question.choices,
         ...(reveal ? {
           correct: question.choices.indexOf(question.answer),
-          explanation: question.explanation, reference: question.reference
+          explanation: question.explanation, reference: question.reference, set: question.set
         } : {})
       } : null
     };
@@ -167,8 +197,14 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
         return error(client, "名前を1〜16文字で入力してください。");
       }
       if (data.type === "create") {
-        const set = catalog.get(data.set);
-        if (!set || ![5, 10].includes(data.count) || data.count > set.questions.length) {
+        const ids = data.sets;
+        if (!Array.isArray(ids) || !ids.length || ids.length > catalog.size
+          || new Set(ids).size !== ids.length || ids.some(id => !catalog.has(id))) {
+          return error(client, "出題する問題セットを選んでください。");
+        }
+        const selectedSets = ids.map(id => catalog.get(id));
+        const available = new Set(selectedSets.flatMap(set => set.questions.map(questionKey))).size;
+        if (!Number.isInteger(data.count) || data.count < 1 || data.count > Math.min(maxQuestions, available)) {
           return error(client, "問題セットと出題数を選んでください。");
         }
         if (rooms.size >= MAX_ROOMS) return error(client, "部屋が混み合っています。時間をおいて試してください。");
@@ -177,7 +213,7 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
           newCode = Array.from({ length: 6 }, () => ROOM_CODES[randomInt(ROOM_CODES.length)]).join("");
         } while (rooms.has(newCode));
         room = {
-          code: newCode, set, count: data.count, host: null, phase: "lobby", round: -1, deck: [],
+          code: newCode, sets: selectedSets, count: data.count, host: null, phase: "lobby", round: -1, deck: [],
           answers: new Map(), players: new Map(), deadline: null, timer: null, updated: Date.now()
         };
         rooms.set(newCode, room);
@@ -216,9 +252,7 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
     if (data.type === "start" && room.phase === "lobby") {
       if (connected(room).length < 2) return error(client, "対戦には2人以上必要です。");
       for (const [id, member] of room.players) if (!member.client) room.players.delete(id);
-      room.deck = shuffle(room.set.questions).slice(0, room.count).map(question => ({
-        ...question, choices: shuffle(question.choices)
-      }));
+      room.deck = makeDeck(room.sets, room.count);
       room.round = 0;
       room.updated = Date.now();
       return beginRound(room);
@@ -261,7 +295,7 @@ function createBattleServer({ catalog = loadCatalog(), roundMs = 45_000, develop
       if (!data || typeof data.type !== "string") return error(client, "送信できませんでした。");
       receive(client, data);
     });
-    send(client, { type: "hello", sets, limit: MAX_PLAYERS, seconds: Math.ceil(roundMs / 1000) });
+    send(client, { type: "hello", sets, maxQuestions, limit: MAX_PLAYERS, seconds: Math.ceil(roundMs / 1000) });
   });
 
   const sweep = setInterval(() => {

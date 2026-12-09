@@ -14,10 +14,25 @@ async function main() {
     browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || "chrome", headless: true });
     const host = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     const guest = await browser.newPage({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true });
+    const shots = process.env.BATTLE_SCREENSHOTS;
     const errors = [];
     for (const page of [host, guest]) page.on("pageerror", error => errors.push(error.message));
     await host.goto(url);
     await host.locator("#create-form [name=name]").fill("部屋主");
+    await host.locator("#set-summary").filter({ hasText: "1セット選択" }).waitFor();
+    await host.locator("#set-summary").click();
+    await host.getByRole("button", { name: "すべて選択" }).click();
+    assert.ok(await host.getByRole("checkbox", { checked: true }).count() > 10);
+    await host.getByRole("button", { name: "選択を解除" }).click();
+    assert.ok(await host.getByRole("button", { name: "部屋を作る" }).isDisabled());
+    await host.getByRole("checkbox", { name: "データベース 期末 予想問題", exact: true }).check();
+    await host.getByRole("checkbox", { name: "データマイニング 期末 予想問題", exact: true }).check();
+    await host.setViewportSize({ width: 320, height: 720 });
+    assert.equal(await host.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    if (shots) await host.screenshot({ path: join(shots, "battle-set-picker.png"), fullPage: true });
+    await host.setViewportSize({ width: 1280, height: 800 });
+    await host.locator("#set-summary").click();
+    assert.equal(await host.locator("#count").inputValue(), "5");
     await host.getByRole("button", { name: "部屋を作る" }).click();
     await host.getByText("あと1人で対戦できます。", { exact: false }).waitFor();
     assert.ok(await host.getByRole("button", { name: "対戦を始める" }).isDisabled());
@@ -30,11 +45,11 @@ async function main() {
     await host.getByRole("radio").first().waitFor();
     await guest.getByRole("radio").first().waitFor();
     assert.equal(await guest.locator("#prompt").innerText(), await host.locator("#prompt").innerText());
-    const shots = process.env.BATTLE_SCREENSHOTS;
     if (shots) {
       await host.screenshot({ path: join(shots, "battle-desktop.png"), fullPage: true });
       await guest.screenshot({ path: join(shots, "battle-mobile.png"), fullPage: true });
     }
+    const sources = new Set();
     for (let round = 1; round <= 5; round += 1) {
       for (const page of [host, guest]) {
         await page.getByRole("heading", { name: round + " / 5 問", exact: true }).waitFor();
@@ -44,6 +59,7 @@ async function main() {
       }
       await host.getByText("答え合わせ", { exact: false }).waitFor();
       await guest.getByText("答え合わせ", { exact: false }).waitFor();
+      sources.add(await guest.locator("#question-set").innerText());
       assert.equal(await guest.locator("#verdict").innerText(), await host.locator("#verdict").innerText());
       if (round === 1) {
         await guest.reload();
@@ -53,6 +69,7 @@ async function main() {
       }
       await host.getByRole("button", { name: round === 5 ? "結果を見る" : "次の問題へ" }).click();
     }
+    assert.equal(sources.size, 2);
     await guest.getByRole("heading", { name: "対戦結果" }).waitFor();
     assert.match(await guest.locator("#waiting").innerText(), /1位（同点）/);
     await host.getByRole("button", { name: "もう一度対戦する" }).click();

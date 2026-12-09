@@ -49,6 +49,8 @@ const labels = {
   "economics-final-prediction": "経済学 期末 予想問題"
 };
 
+const questionKey = question => question.prompt.replace(/\s+/g, "");
+
 function loadCatalog() {
   const context = vm.createContext({ window: {} });
   for (const bank of banks) {
@@ -72,7 +74,7 @@ function loadCatalog() {
       const prompt = row.prompt.trim();
       if (/図[表Ａ-ＺA-Z０-９0-9]|(図|表|画像)(を参照|を見て|に示す|から読み)|画像\s*[Ａ-ＺA-Z０-９0-9]|\.(csv|xlsx|db)\b|上の(図|表)|下の(図|表)|前問/.test(prompt)) continue;
       if (choices.some(choice => /^(上記|以下|下記|いずれ|以上|すべて|全て|どれも)|^[1-9１-９][、と又]|[①②③④⑤⑥]+(と|、)/.test(choice))) continue;
-      const signature = prompt.replace(/\s+/g, "");
+      const signature = questionKey({ prompt });
       if (set.seen.has(signature)) continue;
       set.seen.add(signature);
       set.questions.push({
@@ -81,7 +83,7 @@ function loadCatalog() {
       });
     }
   }
-  return new Map([...sets].filter(([, set]) => set.questions.length >= 5).map(([id, { seen, ...set }]) => [id, set]));
+  return new Map([...sets].filter(([, set]) => set.questions.length).map(([id, { seen, ...set }]) => [id, set]));
 }
 
-module.exports = { loadCatalog };
+module.exports = { loadCatalog, questionKey };

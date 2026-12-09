@@ -30,6 +30,16 @@ main { padding-block: 20px 36px; }
   background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0;
 }
 .entry-columns label, #invite-fallback label { display: grid; gap: 4px; margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+#set-picker { border: 0; min-width: 0; padding: 0; margin: 0 0 12px; }
+#set-picker legend { font-size: 14px; font-weight: 600; margin-bottom: 4px; padding: 0; }
+#set-picker details { border: 1px solid #adbdb4; border-radius: 6px; }
+#set-picker summary { min-height: 44px; padding: 10px; cursor: pointer; }
+.set-controls { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 8px; }
+.set-controls button { font-size: 14px; }
+#set-options { max-height: 240px; overflow: auto; overscroll-behavior: contain; padding: 4px 8px; }
+#set-options label { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 4px; font-weight: 400; cursor: pointer; overflow-wrap: anywhere; }
+#set-options label + label { border-top: 1px solid var(--line); }
+#set-options input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 input:not([type="radio"]), select, button {
   font: inherit; min-height: 44px; border: 1px solid #adbdb4; border-radius: 6px;
   padding: 7px 10px; color: var(--ink); background: #fff; max-width: 100%;
@@ -59,7 +69,9 @@ button:not(:disabled):hover { filter: brightness(.95); }
 .choice.incorrect { border-color: #b0604c; background: #fff1ee; }
 #review { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
 #verdict { font-weight: 700; overflow-wrap: anywhere; }
-#reference, #waiting { font-size: 14px; color: var(--muted); }
+#reference, #question-set, #waiting, #room-sets { font-size: 14px; color: var(--muted); }
+#room-sets summary { cursor: pointer; padding-block: 6px; }
+#room-sets ul { margin: 4px 0 8px; padding-left: 20px; overflow-wrap: anywhere; }
 .actions { margin-top: 8px; }
 .actions:not(:has(button:not([hidden]))) { display: none; }
 #scores { list-style: none; padding: 0; margin: 0; }
