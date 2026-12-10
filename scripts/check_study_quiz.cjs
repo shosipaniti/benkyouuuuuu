@@ -178,8 +178,8 @@ const physicsQuiz4Sets = [
   ["物理の世界と先端技術 小テスト4回目", "physics-quiz4", "PHYSICS_QUIZ4_QUESTION_DATA", 12, 0]
 ];
 const finalPracticalSets = [
-  ["データベース 期末 実践10問", "database-final-practical", "DATABASE_FINAL_PRACTICAL_QUESTION_DATA", 10, 0],
-  ["データマイニング 期末 実践9問", "data-mining-final-practical", "DATA_MINING_FINAL_PRACTICAL_QUESTION_DATA", 9, 0]
+  ["データベース 期末 実践問題", "database-final-practical", "DATABASE_FINAL_PRACTICAL_QUESTION_DATA", 28, 0],
+  ["データマイニング 期末 実践問題", "data-mining-final-practical", "DATA_MINING_FINAL_PRACTICAL_QUESTION_DATA", 26, 0]
 ];
 
 async function checkOrderedSets(page, context, sets) {
@@ -199,7 +199,7 @@ async function checkOrderedSets(page, context, sets) {
       assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.number)), Array.from({ length }, (_, i) => i + 1));
       assert.equal(await page.evaluate(() => filtered().every((q) => !q.images.length && !/\.csv|read\.csv|sample\.db/.test(q.prompt))), true);
       if (category === "database-final-practical") {
-        assert.deepEqual(await page.evaluate(() => filtered().slice(-2).map((q) => q.lecture)), [12, 12]);
+        assert.deepEqual(await page.evaluate(() => filtered().slice(-7).map((q) => q.lecture)), Array(7).fill(12));
       }
     }
     if (category === "database-final-prediction") {
@@ -252,7 +252,7 @@ async function checkOrderedSets(page, context, sets) {
       await checkCurrentAnswer(page, attempt);
       await checkGuideDefault(page, q);
       assert((await page.locator("#feedback").innerText()).includes(q.slideReference), id);
-      if (category === "database-final-practical" && q.topic.includes("SQL")) {
+      if (category === "database-final-practical" && q.type === "free") {
         const answer = page.locator(".feedback-answer-value").first();
         assert.equal(await answer.textContent(), q.answer, id);
         assert((await answer.innerText()).split("\n").length >= q.answer.split("\n").length - 1, id);
@@ -500,7 +500,7 @@ async function run() {
     await page.goto(url);
     await page.waitForSelector("#setList .set-card");
     assert.equal(await page.locator("#secondSemesterTab").getAttribute("aria-selected"), "true");
-    assert.deepEqual(await page.locator("#setList h3").allTextContents(), ["データベース 小テスト", "データベース 予想問題", "データベース 期末 予想問題", "データベース 期末 実践10問", "データベース 小テスト3", "データベース 小テスト4", "FD・正規化 練習", "データマイニング 小テスト", "データマイニング 小テスト3", "データマイニング 小テスト4", "データマイニング 要点30問", "データマイニング 予想問題", "データマイニング 期末 予想問題", "データマイニング 期末 実践9問", "物理の世界と先端技術 講義内課題", "物理の世界と先端技術 小テスト3回目", "物理の世界と先端技術 小テスト4回目"]);
+    assert.deepEqual(await page.locator("#setList h3").allTextContents(), ["データベース 小テスト", "データベース 予想問題", "データベース 期末 予想問題", "データベース 期末 実践問題", "データベース 小テスト3", "データベース 小テスト4", "FD・正規化 練習", "データマイニング 小テスト", "データマイニング 小テスト3", "データマイニング 小テスト4", "データマイニング 要点30問", "データマイニング 予想問題", "データマイニング 期末 予想問題", "データマイニング 期末 実践問題", "物理の世界と先端技術 講義内課題", "物理の世界と先端技術 小テスト3回目", "物理の世界と先端技術 小テスト4回目"]);
     if (process.argv.includes("--database-final")) {
       await checkOrderedSets(page, context, databaseFinalSets);
       assert.deepEqual(errors, []);
@@ -526,9 +526,16 @@ async function run() {
       return;
     }
     if (process.argv.includes("--final-practical")) {
+      for (const width of [320, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        const battle = page.getByRole("link", { name: "対戦", exact: true });
+        const bounds = await battle.boundingBox();
+        assert.ok(bounds.width >= 86 && bounds.height >= 48 && bounds.x + bounds.width <= width);
+        assert.equal(await battle.getAttribute("href"), "battle/");
+      }
       await checkOrderedSets(page, context, finalPracticalSets);
       assert.deepEqual(errors, []);
-      console.log("PASS: 10 database and 9 mining practical questions, mobile answers, references and offline reload");
+      console.log("PASS: split database and mining exercises, battle link, mobile answers, references and offline reload");
       return;
     }
     await startSet(page, "データベース 小テスト");

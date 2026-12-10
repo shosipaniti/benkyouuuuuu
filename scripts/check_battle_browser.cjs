@@ -7,7 +7,7 @@ const { loadCatalog } = require("../battle-server/catalog.cjs");
 
 async function main() {
   const catalog = loadCatalog();
-  const byPrompt = new Map(["database-final-prediction", "data-mining-final-prediction"].flatMap(id =>
+  const byPrompt = new Map(["database-final-practical", "data-mining-final-practical"].flatMap(id =>
     catalog.get(id).questions.map(question => [question.prompt, question])));
   const server = createBattleServer({ development: true, catalog, roundMs: 5000, writtenRoundMs: 12_000 });
   server.http.listen(0, "127.0.0.1");
@@ -29,8 +29,8 @@ async function main() {
     assert.ok(await host.getByRole("checkbox", { checked: true }).count() > 10);
     await host.getByRole("button", { name: "選択を解除" }).click();
     assert.ok(await host.getByRole("button", { name: "部屋を作る" }).isDisabled());
-    await host.getByRole("checkbox", { name: "データベース 期末 予想問題", exact: true }).check();
-    await host.getByRole("checkbox", { name: "データマイニング 期末 予想問題", exact: true }).check();
+    await host.getByRole("checkbox", { name: "データベース 期末 実践問題", exact: true }).check();
+    await host.getByRole("checkbox", { name: "データマイニング 期末 実践問題", exact: true }).check();
     await host.setViewportSize({ width: 320, height: 720 });
     assert.equal(await host.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     if (shots) await host.screenshot({ path: join(shots, "battle-set-picker.png"), fullPage: true });

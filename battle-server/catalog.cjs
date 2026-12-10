@@ -8,18 +8,20 @@ const banks = [
   "database_questions", "database_prediction_questions", "database_final_questions",
   "database_quiz4_questions", "data_mining_questions", "data_mining_quiz3_questions",
   "data_mining_quiz4_questions", "data_mining_prediction_questions",
-  "data_mining_final_questions", "data_mining_compact_questions", "physics_questions",
+  "data_mining_final_questions", "data_mining_compact_questions", "final_practical_questions", "physics_questions",
   "physics_quiz3_questions", "physics_quiz4_questions"
 ];
 
 const labels = {
   "database-final-prediction": "データベース 期末 予想問題",
+  "database-final-practical": "データベース 期末 実践問題",
   "database-quiz4": "データベース 小テスト4",
   "database-quiz3": "データベース 小テスト3",
   "database-quiz": "データベース 小テスト（中間）",
   "database-prediction": "データベース 中間 予想問題",
   "database-fd-practice": "FD・正規化 練習",
   "data-mining-final-prediction": "データマイニング 期末 予想問題",
+  "data-mining-final-practical": "データマイニング 期末 実践問題",
   "data-mining-quiz4": "データマイニング 小テスト4",
   "data-mining-quiz3": "データマイニング 小テスト3",
   "data-mining-quiz": "データマイニング 小テスト（中間）",
@@ -63,7 +65,9 @@ function loadCatalog() {
   const sets = new Map(Object.entries(labels).map(([id, label]) => [id, { id, label, questions: [], written: [], seen: new Set() }]));
   for (const [key, rows] of Object.entries(context.window)) {
     if (!key.endsWith("_QUESTION_DATA") || !Array.isArray(rows)) continue;
-    for (const row of rows) {
+    for (const original of rows) {
+      const row = original.type === "free" && original.battle
+        ? { ...original, ...original.battle, type: "single" } : original;
       const set = sets.get(row.category || (key === "PREDICTED_QUESTION_DATA" ? "prediction" : "quiz"));
       const type = row.type || "single";
       if (!set || !["single", "text"].includes(type) || row.images?.length

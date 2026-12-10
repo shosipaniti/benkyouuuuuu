@@ -88,6 +88,19 @@ test("short written answers accept numeric and full-width variations, but not a 
   assert.equal(isGradableText("答えなさい。", "3"), true);
 });
 
+test("both practical sets are fully playable, turning code writing into code selection", () => {
+  const catalog = loadCatalog();
+  const database = catalog.get("database-final-practical");
+  const mining = catalog.get("data-mining-final-practical");
+  assert.equal(database.questions.length, 26);
+  assert.equal(database.written.length, 2);
+  assert.equal(mining.questions.length, 24);
+  assert.equal(mining.written.length, 2);
+  const codeQuestions = database.questions.filter(q => q.prompt.includes("この要件を満たすコードはどれか。"));
+  assert.equal(codeQuestions.length, 6);
+  assert.ok(codeQuestions.every(q => q.type === "single" && q.choices.includes(q.answer)));
+});
+
 test("six players finish five shared rounds, one score per answer, no answers before reveal", async t => {
   const server = await setup(t);
   const host = await connect(server.ws);
