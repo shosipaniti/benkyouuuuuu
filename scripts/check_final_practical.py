@@ -18,12 +18,13 @@ console.log(JSON.stringify([
 ]));
 """], cwd=ROOT))
 
-for questions, count, groups in ((database, 28, 10), (mining, 26, 9)):
+for questions, count, groups in ((database, 42, 15), (mining, 42, 17)):
     assert len(questions) == count
     assert [q["number"] for q in questions] == list(range(1, count + 1))
     assert len({q["source"] for q in questions}) == groups
     assert len({q["id"] for q in questions}) == count
     assert len({q["prompt"] for q in questions}) == count
+    assert [q["lecture"] for q in questions] == sorted(q["lecture"] for q in questions)
     for question in questions:
         assert not question["images"]
         assert not any(term in question["prompt"] for term in (".csv", "read.csv", "sample.db", "前問"))
@@ -109,6 +110,28 @@ with sqlite3.connect(":memory:") as conn:
     verify_query(conn, "全体平均を超える行を出すSQL", [("タワー",), ("スカイ",)])
     assert by_topic["全体平均を超える行を手で選ぶ"]["answer"] == "タワー、スカイ"
 
+    conn.executescript("""
+    CREATE TABLE members(id INTEGER, name TEXT, area TEXT);
+    INSERT INTO members VALUES (1,'A','東'), (4,'B','東'), (5,'C','西');
+    CREATE VIEW book_members AS SELECT id, name FROM members WHERE area='東';
+    CREATE TABLE practice_slots(id INTEGER, teacher_id INTEGER);
+    INSERT INTO practice_slots VALUES (1,10), (2,NULL);
+    """)
+    expansion = by_topic["ビューの検索を元表へ展開する"]
+    target = conn.execute("SELECT name FROM book_members WHERE id>3").fetchall()
+    for sql in expansion["choices"]:
+        assert (conn.execute(sql).fetchall() == target) == (sql == expansion["answer"])
+    try:
+        conn.execute("UPDATE book_members SET name='D' WHERE id=4")
+    except sqlite3.OperationalError:
+        assert conn.execute("SELECT name FROM book_members WHERE id=4").fetchone() == ("B",)
+    else:
+        raise AssertionError("SQLite unexpectedly accepted an update to a plain view")
+    nulls = by_topic["教員が未定の行を検索する"]
+    for clause in nulls["choices"]:
+        rows = conn.execute("SELECT id FROM practice_slots " + clause).fetchall()
+        assert (rows == [(2,)]) == (clause == nulls["answer"])
+
 
 def closure(attributes, dependencies):
     result = set(attributes)
@@ -141,6 +164,7 @@ p = 1 / (1 + math.exp(-1))
 assert by_topic["ロジスティック回帰の確率と分類"]["answer"] == f"約{p:.3f}、クラス{int(p >= 0.5)}"
 assert float(by_topic["相関ルールの支持度"]["answer"]) == 6/20
 assert by_topic["確信度とリフト"]["answer"] == f"{6/8:.2f}、{(6/8)/(10/20):.2f}"
+assert float(by_topic["不偏分散を手で計算する"]["answer"]) == statistics.variance([2, 4, 6])
 
 
 def weighted_gini(groups):

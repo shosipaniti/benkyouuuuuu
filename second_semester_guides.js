@@ -486,7 +486,7 @@
       const practiceTabs = [miningTabs.find((tab) => tab.id === "slides"), ...tabs];
       guides["data-mining-final-practical"] = guide("データマイニング 期末実践の要点", practiceTabs,
         window.DATA_MINING_FINAL_PRACTICAL_QUESTION_DATA, [],
-        { 3: "slides", 8: "estimation-logistic", 9: "association-rules", 10: "decision-forest", 11: "importance-svm" });
+        { 3: "slides", 6: "slides", 8: "estimation-logistic", 9: "association-rules", 10: "decision-forest", 11: "importance-svm", 12: "distance-and-som" });
     }
     if (window.DATA_MINING_QUIZ3_QUESTION_DATA) {
       const quizTabs = [tabs[0], ...["clustering", "pca", "cross"].map((id) => miningTabs.find((tab) => tab.id === id))];

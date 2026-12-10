@@ -178,8 +178,8 @@ const physicsQuiz4Sets = [
   ["物理の世界と先端技術 小テスト4回目", "physics-quiz4", "PHYSICS_QUIZ4_QUESTION_DATA", 12, 0]
 ];
 const finalPracticalSets = [
-  ["データベース 期末 実践問題", "database-final-practical", "DATABASE_FINAL_PRACTICAL_QUESTION_DATA", 28, 0],
-  ["データマイニング 期末 実践問題", "data-mining-final-practical", "DATA_MINING_FINAL_PRACTICAL_QUESTION_DATA", 26, 0]
+  ["データベース 期末 実践問題", "database-final-practical", "DATABASE_FINAL_PRACTICAL_QUESTION_DATA", 42, 0],
+  ["データマイニング 期末 実践問題", "data-mining-final-practical", "DATA_MINING_FINAL_PRACTICAL_QUESTION_DATA", 42, 0]
 ];
 
 async function checkOrderedSets(page, context, sets) {
@@ -198,8 +198,15 @@ async function checkOrderedSets(page, context, sets) {
     if (category.endsWith("-final-practical")) {
       assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.number)), Array.from({ length }, (_, i) => i + 1));
       assert.equal(await page.evaluate(() => filtered().every((q) => !q.images.length && !/\.csv|read\.csv|sample\.db/.test(q.prompt))), true);
-      if (category === "database-final-practical") {
-        assert.deepEqual(await page.evaluate(() => filtered().slice(-7).map((q) => q.lecture)), Array(7).fill(12));
+      const balance = await page.evaluate(() => Object.fromEntries(Object.entries(
+        Object.groupBy(filtered(), (q) => q.lecture)
+      ).map(([lecture, group]) => [lecture, group.length])));
+      assert.deepEqual(balance, category === "database-final-practical"
+        ? { 8: 8, 9: 7, 10: 8, 11: 8, 12: 11 }
+        : { 3: 5, 6: 1, 8: 7, 9: 5, 10: 6, 11: 10, 12: 8 });
+      if (category === "data-mining-final-practical") {
+        assert.equal(await page.evaluate(() => filtered().filter((q) => q.lecture === 12).every((q) =>
+          window.SECOND_SEMESTER_STUDY_GUIDES[state.activeSet].questionTabIds[q.id] === "distance-and-som")), true);
       }
     }
     if (category === "database-final-prediction") {

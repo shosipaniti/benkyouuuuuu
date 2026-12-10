@@ -66,3 +66,28 @@ stopifnot(identical(call[[1]], as.name("levelplot")),
           identical(call[["data"]], as.name("japan.som.df")),
           identical(call[["panel"]], as.name("panel.voronoi")))
 cat("PASS: lecture 12 Welch test, distances, SOM winners, prefecture values and R plotting syntax\n")
+
+practice_export <- paste(
+  "global.window = {}; require('./final_practical_questions.js');",
+  "process.stdout.write(JSON.stringify(window.DATA_MINING_FINAL_PRACTICAL_QUESTION_DATA.filter(q => q.lecture === 12)));"
+)
+questions <- jsonlite::fromJSON(paste(system2("node", c("-e", shQuote(practice_export)), stdout=TRUE), collapse="\n"))
+stopifnot(nrow(questions) == 8L)
+A <- c(78,84,82,90,76); B <- c(72,75,79,73,81)
+code <- questions$answer[questions$topic == "右片側Welch検定のR指定"]
+one <- eval(parse(text=code))
+both <- t.test(A, B)
+stopifnot(identical(one$alternative, "greater"),
+          sprintf("%.4f", one$p.value) == "0.0422", sprintf("%.4f", both$p.value) == "0.0845",
+          one$p.value < 0.05, both$p.value > 0.05)
+check("片側と両側のp値は目的に合わせて読む", "右片側の0.0422を使い、5%で帰無仮説を棄却する")
+d <- c(1,5) - c(4,1)
+check("三種類の距離を同じ点で比較する", sprintf("L2は%d、L1は%d、L∞は%d",
+      sqrt(sum(d^2)), sum(abs(d)), max(abs(d))))
+check("直交するベクトルのコサイン類似度", as.character(cosine(c(1,2), c(2,-1))))
+w <- rbind(c(2,0,1), c(1,2,0), c(4,1,2), c(0,0,2))
+stopifnot(which.min(rowSums(sweep(w, 2, c(3,1,2), "-")^2)) == 3)
+check("SOMの勝者ノードを計算する", "左下のw₃")
+call <- parse(text=questions$answer[questions$topic == "都道府県SOMのヒートマップで表示列を変える"])[[1]]
+stopifnot(identical(call[[2]], quote(Ｂ.漁業 ~ x * y)))
+cat("PASS: lecture 12 practical Welch alternatives, distances, SOM winner and heatmap formula\n")
