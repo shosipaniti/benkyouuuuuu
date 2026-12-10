@@ -104,12 +104,15 @@ li { margin-bottom: 1.1mm; padding-left: 1mm; }
 .practice li::before { counter-increment: problem; content: counter(problem, decimal-leading-zero); position: absolute; left: 0; color: var(--accent); font-weight: 700; }
 .database #practice .practice li { padding-top: 1.8mm; padding-bottom: 1.8mm; }
 .database #practice table { font-size: 10.6pt; }
-#practice table :is(th, td):last-child { white-space: nowrap; }
+#practice table :is(th, td):last-child,
+#sqlite table :is(th, td):nth-child(2) { white-space: nowrap; }
 @media print {
   html, body { background: white; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .reader-nav, .chapter-practice-link { display: none; }
   .page { margin: 0; width: 210mm; min-height: 297mm; }
   .mining .cover .running { margin-bottom: 9mm; }
+  .database .cover .running { margin-bottom: 8mm; }
+  .database .contents a { padding-block: 1.25mm; }
 }
 @media screen and (min-width: 795px) {
   .page:has(.chapter-practice-link) { padding-bottom: 27mm; }

@@ -23,7 +23,7 @@
     </div>
     <figcaption>後期の設計問題で共通する三つの判断。</figcaption>
   </figure>
-  <p class="scope"><strong>収録範囲</strong>：第8〜11回の講義と演習。主キーやSQLの基礎はp. 2、第11回のWebと高次正規形はp. 9から確認できます。第12回は予習です。</p>
+  <p class="scope"><strong>収録範囲</strong>：第8〜12回の講義と演習。主キーとSQLの基礎はp. 2、トランザクションはp. 12から確認できます。</p>
   <nav class="contents" aria-label="目次">
     <a href="#basics"><span>基礎　鍵とSQLを思い出す</span><span>02</span></a>
     <a href="#fd"><span>第8回　何が何を決めるか</span><span>03</span></a>
@@ -35,10 +35,12 @@
     <a href="#web-db"><span>第11回　Webからデータベースを使う</span><span>09</span></a>
     <a href="#high-normal-forms"><span>第11回　多値従属と第4正規形</span><span>10</span></a>
     <a href="#join-dependency"><span>第11回　結合従属と第5正規形</span><span>11</span></a>
-    <a href="#preview"><span>予習　トランザクション</span><span>12</span></a>
-    <a href="#practice"><span>確認問題と解答</span><span>13</span></a>
+    <a href="#preview"><span>第12回　トランザクションと障害回復</span><span>12</span></a>
+    <a href="#sqlite"><span>第12回　PythonからSQLiteを使う</span><span>13</span></a>
+    <a href="#aggregate"><span>第12回　集計と全体平均を使うSQL</span><span>14</span></a>
+    <a href="#practice"><span>確認問題と解答</span><span>15</span></a>
   </nav>
-  <footer class="foot"><span>参照ページは、各講義PDFの先頭を1とした番号。</span><span class="folio">01 / 13</span></footer>
+  <footer class="foot"><span>参照ページは、各講義PDFの先頭を1とした番号。</span><span class="folio">01 / 15</span></footer>
 </section>
 
 <section class="page" id="basics">
@@ -67,7 +69,7 @@ WHERE s.grade = 3
 ORDER BY s.id;</pre>
   <p><code>ON</code>で「どの学生とどの学科をつなぐか」を決め、<code>WHERE</code>で3年生だけを残します。<code>SELECT</code>で氏名と学科名を出し、<code>ORDER BY</code>で学番順に並べます。</p>
   <p>学科ごとに人数を数えるなら、<code>GROUP BY</code>で行を分け、<code>COUNT</code>で集計します。<code>WHERE</code>は集計前の行、<code>HAVING</code>は集計後のグループを絞ります。</p>
-  <footer class="foot"><span>参照：第1回 PDF p.57–69、第2回 p.12–19、第5回 p.29–32, 40, 51–57、第6回 p.42–52</span><span class="folio">02 / 13</span></footer>
+  <footer class="foot"><span>参照：第1回 PDF p.57–69、第2回 p.12–19、第5回 p.29–32, 40, 51–57、第6回 p.42–52</span><span class="folio">02 / 15</span></footer>
 </section>
 
 <section class="page" id="fd">
@@ -93,7 +95,7 @@ ORDER BY s.id;</pre>
     <figcaption>分けると「a1とc1の組」は記録されません。結合ではBが同じ組をすべてつなぐので、余分な行が2行できます。</figcaption>
   </figure>
   <div class="callout"><p><strong>元どおりになる条件</strong>　元の行だけを取り戻せる分け方が無損失分解です。二つの表に分けるときは、共通列が少なくとも片方の表の全列を決めるかを見ます。B→Cがあれば、同じBに対してCが二通りになる上の例は起きません。</p></div>
-  <footer class="foot"><span>参照：第6回 PDF p.46–52, 58–60、第8回 PDF p.17–21</span><span class="folio">03 / 13</span></footer>
+  <footer class="foot"><span>参照：第6回 PDF p.46–52, 58–60、第8回 PDF p.17–21</span><span class="folio">03 / 15</span></footer>
 </section>
 
 <section class="page" id="normalize">
@@ -116,7 +118,7 @@ ORDER BY s.id;</pre>
   <h3>商品名は、いったん商品IDを求めると決まる</h3>
   <p>明細を特定すると商品IDが分かり、商品IDがP17なら商品名はペンです。別の列を経由して決まることを、この例では<strong>推移的関数従属</strong>といいます。商品名を商品表へ移すと第3正規形（3NF）になります。P17の改名時に直すのは、商品表の1行だけです。</p>
   <div class="callout"><p><strong>明細に数量が残る理由</strong>　P17は注文203で2本、注文305で3本です。商品IDだけでは数量が決まらないので、商品表へ移しません。</p></div>
-  <footer class="foot"><span>参照：第8回 PDF p.24–33, 39–46, 54–55, 63–66</span><span class="folio">04 / 13</span></footer>
+  <footer class="foot"><span>参照：第8回 PDF p.24–33, 39–46, 54–55, 63–66</span><span class="folio">04 / 15</span></footer>
 </section>
 
 <section class="page" id="bcnf">
@@ -140,7 +142,7 @@ ORDER BY s.id;</pre>
   <figcaption>「行を戻せる」ことと「制約を個別の表で検査できる」ことを分けて判定する。</figcaption></figure>
   <h3>異常の名前は、何が困るかで区別する</h3>
   <p>商品を明細表だけに持つ例に戻りましょう。注文前に商品を登録できないのが<strong>挿入時異常</strong>、最後の明細を消すと商品名も消えるのが<strong>削除時異常</strong>です。改名の際に一部の行だけ直して食い違うのは<strong>変更時異常</strong>です。</p>
-  <footer class="foot"><span>参照：第8回 PDF p.46–55（例題の属性は置き換え）</span><span class="folio">05 / 13</span></footer>
+  <footer class="foot"><span>参照：第8回 PDF p.46–55（例題の属性は置き換え）</span><span class="folio">05 / 15</span></footer>
 </section>
 
 <section class="page" id="views">
@@ -169,7 +171,7 @@ ORDER BY employee_name;</pre>
   <p>SQLiteのコマンドラインでは、<code>.tables</code> に表とビューの両方が出ます。区別したいときは <code>.schema</code> を使い、<code>CREATE TABLE</code> か <code>CREATE VIEW</code> かを見ます。</p>
   <div class="callout"><p><strong>ビューは結果のコピーではありません</strong>。元の給与を変えると、一覧の表示も変わります。SQLiteの通常のビューは直接更新できません。<code>DROP VIEW</code> で消すのは一覧の定義で、元の表は残ります。</p></div>
   <p class="small">仕様確認：<a href="https://www.sqlite.org/lang_createview.html">SQLite CREATE VIEW</a> ／ <a href="https://www.sqlite.org/lang_select.html">SQLite SELECT</a></p>
-  <footer class="foot"><span>参照：第9回 PDF p.14–29, 40, 44–45, 66–67</span><span class="folio">06 / 13</span></footer>
+  <footer class="foot"><span>参照：第9回 PDF p.14–29, 40, 44–45, 66–67</span><span class="folio">06 / 15</span></footer>
 </section>
 
 <section class="page" id="layers">
@@ -197,7 +199,7 @@ ORDER BY d.id;</pre>
   <p>社員が0人の売場も一覧に残すので、売場を左側に置きます。社員がいない売場D2は、結合の直後に「D2、社員IDはNULL」という1行になります。</p>
   <p><code>COUNT(*)</code> は行を数えるので1です。<code>COUNT(e.id)</code> は社員IDが入っている行だけを数えるので0です。知りたいのは社員数なので、このSQLでは後者を使います。</p>
   <div class="callout"><p><strong>右側を絞る条件を置く場所</strong>　家具売場以外も残し、社員を条件付きで数えたいときは、社員側の条件を <code>ON</code> に足します。<code>WHERE e.salary &gt; 0</code> のように結合後に絞ると、社員がいない売場の行も消えます。</p></div>
-  <footer class="foot"><span>参照：第9回 PDF p.31–39, 48–64、第5回 p.51–57、第10回 p.68–71</span><span class="folio">07 / 13</span></footer>
+  <footer class="foot"><span>参照：第9回 PDF p.31–39, 48–64、第5回 p.51–57、第10回 p.68–71</span><span class="folio">07 / 15</span></footer>
 </section>
 
 <section class="page" id="design">
@@ -233,7 +235,7 @@ FROM sessions AS s
 LEFT JOIN teachers AS t ON s.teacher_id = t.id;</pre>
   <p>一人が教員と生徒を兼ねる場合も、氏名は共通の人表で管理できます。連絡先が複数あるなら、連絡先表に1件1行で書き、人IDでつなぎます。</p>
   <p class="small"><b>CSVを入れる前に</b>　列順とヘッダを確認します。ヘッダを飛ばす例は <code>.import --csv --skip 1 rooms.csv rooms</code>。読み込んだあとに行数と重複を確認します。</p>
-  <footer class="foot"><span>参照：第10回 PDF p.20–30, 38–56, 58–76（図は学習用に簡略化）</span><span class="folio">08 / 13</span></footer>
+  <footer class="foot"><span>参照：第10回 PDF p.20–30, 38–56, 58–76（図は学習用に簡略化）</span><span class="folio">08 / 15</span></footer>
 </section>
 
 <section class="page" id="web-db">
@@ -258,7 +260,7 @@ ON o.product_id = p.id;</pre>
     <li>P1の注文2件はどちらもPC100として残ります。集計も重複除去もしないので、PC200や1行にはなりません。</li>
   </ol>
   <p class="small"><b>設計に戻るとき</b>　要件上の多対多を落とさないこと。氏名は一意とは限らず、電話番号は先頭の0や+を保持できる文字列で扱います。</p>
-  <footer class="foot"><span>参照：第11回 PDF p.16–25, 27–40, 63–64（演習課題1〜4）</span><span class="folio">09 / 13</span></footer>
+  <footer class="foot"><span>参照：第11回 PDF p.16–25, 27–40, 63–64（演習課題1〜4）</span><span class="folio">09 / 15</span></footer>
 </section>
 
 <section class="page" id="high-normal-forms">
@@ -282,7 +284,7 @@ ON o.product_id = p.id;</pre>
   <p><strong>4NFの判定</strong>：非自明なMVDの左辺がすべてスーパーキーなら第4正規形です。元表ではE1だけで1行に絞れないので4NFではありません。非自明なFDがなければBCNFは満たし得ます。</p>
   <p class="small">MVDの右辺が左辺に含まれるか、左右を合わせると元表の全属性になる場合は自明です。たとえば R(A, B, C) の A ↠ BC です。</p>
   <div class="callout"><p><b>分けてはいけない例</b>　ピアノは月曜だけ、ギターは木曜だけなら、楽器と曜日の一覧を別々にしてはいけません。結合すると「ピアノ・木曜」まで作られるからです。</p></div>
-  <footer class="foot"><span>参照：第11回 PDF p.43–56（表は学習用に再構成）</span><span class="folio">10 / 13</span></footer>
+  <footer class="foot"><span>参照：第11回 PDF p.43–56（表は学習用に再構成）</span><span class="folio">10 / 15</span></footer>
 </section>
 
 <section class="page" id="join-dependency">
@@ -305,29 +307,100 @@ ON o.product_id = p.id;</pre>
   <h3>演習：複合キーがあるだけでは5NF違反ではない</h3>
   <p>注文表の候補キーは（注文日, 製品ID）、製品表では製品IDです。ある日にP1を120個、P2を70個注文したとします。日付ごとに製品と数量を別々の一覧にすると、結合時に「P1を70個」まで作られます。複合キーがあるかより、分けたあとに元の対応が残るかが大切です。</p>
   <p>演習では各値は一つで、キーの一意性以外に制約がありません。部分従属・推移従属も、追加の無損失分解を保証する独立性もないので、<strong>両表とも2NF・3NF・BCNF・4NF・5NF</strong>を満たします。</p>
-  <footer class="foot"><span>参照：第11回 PDF p.57–62, 65–66（演習課題5）</span><span class="folio">11 / 13</span></footer>
+  <footer class="foot"><span>参照：第11回 PDF p.57–62, 65–66（演習課題5）</span><span class="folio">11 / 15</span></footer>
 </section>
 
-<section class="page preview" id="preview">
-  <div class="running"><b>データベース工学</b><span>予習・講義資料未確認</span></div>
-  <p class="kicker">授業予定の第12回</p>
-  <h2>トランザクション</h2>
-  <p>授業予定に載っている項目の予習です。実際に扱う内容や試験範囲は、講義資料を確認してください。</p>
+<section class="page" id="preview">
+  <div class="running"><b>データベース工学</b><span>第12回</span></div>
+  <p class="kicker">複数の処理を安全に確定する</p>
+  <h2>トランザクションと障害回復</h2>
   <h3>途中だけを確定させない</h3>
   <p>注文は記録できたのに、在庫を減らせなかったとします。注文だけを残すと在庫数が合いません。注文と在庫更新を一つの仕事としてまとめて扱う単位が<strong>トランザクション</strong>です。</p>
-  <figure><div class="flow">
-    <div class="node"><b><code>BEGIN</code></b>処理を開始</div>
-    <div class="node"><b>複数の更新</b>注文と在庫を変更</div>
-    <div class="node"><b><code>COMMIT</code></b>成功なら確定<br>失敗なら<code>ROLLBACK</code></div>
-  </div></figure>
+  <p><code>BEGIN</code>で開始し、処理がすべて成功したら<code>COMMIT</code>で確定します。
+  確定前に失敗したら<code>ROLLBACK</code>で、このトランザクションの変更を取り消します。</p>
   <table class="tight"><thead><tr><th>ACID</th><th>意味</th></tr></thead><tbody>
     <tr><td>原子性</td><td>一連の操作が全部成立するか、全部取り消されるか。</td></tr>
     <tr><td>一貫性</td><td>正しい処理の前後で、定めた制約が保たれる。</td></tr>
     <tr><td>独立性（分離性）</td><td>同時実行時に、途中状態の見え方などを制御する。</td></tr>
     <tr><td>耐久性</td><td>確定した変更が障害後も残る。</td></tr>
   </tbody></table>
-  <p class="small">仕様確認：<a href="https://www.sqlite.org/lang_transaction.html">SQLite Transaction</a>。SQL文の失敗でトランザクション全体が必ず取り消されるとは限らない。実装では処理結果を確認して確定・取り消しを選ぶ。</p>
-  <footer class="foot"><span>予定の出典：第11回 PDF p.3。</span><span class="folio">12 / 13</span></footer>
+  <h3>同じデータを同時に扱うときはロックする</h3>
+  <p>同じ席を二人が予約しないように、DBMSは読み書きの順序を制御します。
+  <strong>共有ロック</strong>同士なら同じ対象にかけられますが、<strong>排他ロック</strong>は他のトランザクションの共有・排他ロックと両立しません。
+  T1が行Aを押さえて行Bを待ち、T2が行Bを押さえて行Aを待つと、どちらも進めません。これが<strong>デッドロック</strong>です。</p>
+  <h3>障害のあと、確定した変更を取り戻す</h3>
+  <p><strong>ログ</strong>には更新前後の記録が残ります。
+  バックアップを戻したら、その後に確定した更新をログから<strong>ロールフォワード</strong>で再適用します。
+  残っている未確定の更新はロールバックで取り消します。
+  <strong>チェックポイント</strong>は、回復時にどこから処理を始めるかの目印になります。</p>
+  <p class="small"><strong>分散透過性</strong>があれば、利用側は格納先を指定せず、分散したデータを一つのDBとして扱えます。
+  <strong>2相コミット</strong>では、全拠点が確定できるかを聞いてから、全体の確定か取り消しかを指示します。
+  CAP定理では、通信が分断されたとき、一貫性と可用性を同時には保証できません。</p>
+  <p class="small"><strong>インデックス</strong>は対象の行を探すための索引です。更新を確定したり、障害から復元したりする仕組みとは役割が違います。</p>
+  <footer class="foot"><span>参照：第12回 PDF p.14–43, 78、演習課題1–2</span><span class="folio">12 / 15</span></footer>
+</section>
+
+<section class="page" id="sqlite">
+  <div class="running"><b>データベース工学</b><span>第12回</span></div>
+  <p class="kicker">接続から確定まで</p>
+  <h2>PythonからSQLiteを使う</h2>
+  <h3>SQLには命令、タプルには値を書く</h3>
+  <p><code>connect()</code>で接続し、<code>cursor()</code>でSQLを実行するためのカーソルを作ります。
+  外部から受け取った値はSQL文字列に連結せず、<strong>プレースホルダー</strong> <code>?</code> に別引数で渡します。
+  入力した値がSQLの命令と混ざらないようにするためです。</p>
+  <pre><code>import sqlite3
+
+con = sqlite3.connect("shop.db")
+cur = con.cursor()
+cur.execute("UPDATE items SET price = ? WHERE id = ?", (320, 2))
+res = cur.execute("SELECT price FROM items WHERE id = ?", (2,))
+print(res.fetchone())
+con.commit()
+con.close()</code></pre>
+  <p><code>items(id, price)</code>がすでにあり、IDが2の行があるとします。
+  <code>?</code>の順に価格320、IDの2を渡します。値が一つなら <code>(2,)</code> のようにカンマが必要です。
+  <code>fetchone()</code>は次の1行を返すので、この例の出力は <code>(320,)</code> です。
+  <code>fetchall()</code>は未取得の行をまとめて返し、<code>for row in res</code> でも順に取り出せます。</p>
+  <h3>画面に見える変更と確定済みの変更を分ける</h3>
+  <p>演習と同じく自動コミットを使わず、商品の価格はもともと150で確定済みとします。
+  上の<code>UPDATE</code>直後なら同じ接続の<code>SELECT</code>で320が見えますが、まだ確定していません。</p>
+  <table class="tight"><thead><tr><th scope="col">更新のあとに行う操作</th><th scope="col">価格</th><th scope="col">理由</th></tr></thead><tbody>
+    <tr><td><code>rollback()</code></td><td>150</td><td>未確定の更新を取り消す。</td></tr>
+    <tr><td><code>commit()</code></td><td>320</td><td>更新を確定する。</td></tr>
+    <tr><td><code>commit()</code>の直後に<code>rollback()</code></td><td>320</td><td>新しい変更がなく、確定した更新は消えない。</td></tr>
+  </tbody></table>
+  <p class="small">複数のSQL文を一つの処理にまとめる場合は、すべて成功したことを確認してから確定します。
+  一つのSQL文でエラーになっても、処理全体が取り消されるとは限りません。
+  <a href="https://docs.python.org/ja/3/library/sqlite3.html">Pythonのsqlite3仕様</a>／<a href="https://www.sqlite.org/lang_transaction.html">SQLiteのトランザクション仕様</a></p>
+  <footer class="foot"><span>参照：第12回 PDF p.51–64, 73–75、演習課題3–5、配布コード3</span><span class="folio">13 / 15</span></footer>
+</section>
+
+<section class="page" id="aggregate">
+  <div class="running"><b>データベース工学</b><span>第12回</span></div>
+  <p class="kicker">演習のSQLを読み解く</p>
+  <h2>集計と全体平均を使うSQL</h2>
+  <p><code>attractions(name, area, waiting_time, fastpass)</code>に、東の「スライダー」40分と「ボート」20分、西の「タワー」60分と「バス」10分があるとします。</p>
+  <h3>エリア別なら、エリアでグループを作る</h3>
+  <pre><code>SELECT area, AVG(waiting_time), MIN(waiting_time)
+FROM attractions
+GROUP BY area;</code></pre>
+  <p>東は (40＋20)÷2＝30分で最小20分、西は (60＋10)÷2＝35分で最小10分です。
+  <code>GROUP BY area</code>があるので、結果はエリアごとに1行です。</p>
+  <h3>全体平均を超える行なら、元の行と平均を比べる</h3>
+  <pre><code>SELECT name
+FROM attractions
+WHERE waiting_time &gt; (SELECT AVG(waiting_time) FROM attractions)
+ORDER BY waiting_time DESC;</code></pre>
+  <p>副問い合わせには<code>GROUP BY</code>がないので、平均は (40＋20＋60＋10)÷4＝32.5分の一つです。
+  これを超えるのは60分と40分。<code>DESC</code>なので「タワー」「スライダー」の順に返ります。</p>
+  <table class="tight"><thead><tr><th scope="col">演習で求めるもの</th><th scope="col">SQLで見る箇所</th></tr></thead><tbody>
+    <tr><td>最も長い待ち時間</td><td><code>MAX(waiting_time)</code></td></tr>
+    <tr><td>ファストパス対象外で30分以上</td><td><code>WHERE fastpass = '対象外' AND waiting_time &gt;= 30</code></td></tr>
+    <tr><td>「ス」で始まる名前の件数</td><td><code>COUNT(*)</code>と<code>WHERE name LIKE 'ス%'</code></td></tr>
+  </tbody></table>
+  <p class="small">Webアプリの復習：講義のFlaskアプリでは、URLとHTTPメソッドで呼び出す関数が決まります。
+  たとえば <code>GET /employees</code> は一覧、<code>POST /employees</code> は送られた条件で絞り込んだ一覧です。</p>
+  <footer class="foot"><span>参照：第12回 PDF p.65–72, 76、演習課題6、配布コード6</span><span class="folio">14 / 15</span></footer>
 </section>
 
 <section class="page" id="practice">
@@ -351,7 +424,7 @@ ON o.product_id = p.id;</pre>
   </tbody></table>
   <div class="callout"><p>正規化の答案で迷ったら、まず「同じ受注IDなら受注日も同じ」のように、一つのFDを文章にしてみましょう。どの列を別の表に移すか、その理由が見つかります。</p></div>
   <p class="small">さらに解く：<a href="https://shosipaniti.github.io/benkyouuuuuu/">学習サイト</a> → 後期 → 「データベース 期末 予想問題」「データベース 小テスト3」「FD・正規化 練習」。</p>
-  <footer class="foot"><span>出典：データベース工学の講義PDFと演習（第8〜11回中心）。練習問題と図は学習用に再構成。</span><span class="folio">13 / 13</span></footer>
+  <footer class="foot"><span>出典：データベース工学の講義PDFと演習（第8〜12回中心）。練習問題と図は学習用に再構成。</span><span class="folio">15 / 15</span></footer>
 </section>
 </main>
 </body></html>

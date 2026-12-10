@@ -1,8 +1,11 @@
 (() => {
   const chapter = (title, questions, linkLabel) => ({ title, questions, linkLabel });
   const db = (...ids) => ids.map((id) => `database-final-pred-${id}`);
+  const dbPractical = (...ids) => ids.map((id) => `database-final-practical-${id}`);
   const dm = (...ids) => ids.map((id) => `data-mining-final-${id}`);
   const dmPractical = (...ids) => ids.map((id) => `data-mining-final-practical-${id}`);
+  const sqlitePractice = dbPractical("09", "09-2", "09-3");
+  const aggregatePractice = dbPractical("10", "10-2", "10-3", "10-4");
   const somPractice = dmPractical("16", "16-2", "17", "17-2");
 
   window.TEXTBOOK_CHAPTERS = {
@@ -19,7 +22,9 @@
         "web-db": chapter("Webからデータベースを使う", db("11-03", "11-05", "11-08", "11-17")),
         "high-normal-forms": chapter("多値従属と第4正規形", [...db("11-09", "11-12", "11-13"), "textbook-db-4nf"]),
         "join-dependency": chapter("結合従属と第5正規形", db("11-14", "11-15", "11-19", "11-20")),
-        preview: chapter("トランザクション", ["textbook-db-transaction"]),
+        preview: chapter("第12回の実践問題", [...dbPractical("14", "14-2", "14-3", "14-4"), ...sqlitePractice, ...aggregatePractice], "第12回の実践11問を解く"),
+        sqlite: chapter("第12回の実践問題：PythonとSQLite", sqlitePractice, "PythonとSQLiteの実践3問を解く"),
+        aggregate: chapter("第12回の実践問題：集計SQL", aggregatePractice, "集計SQLの実践4問を解く"),
         practice: chapter("設計とSQLを自分で説明する", db("8-14", "9-13", "10-14"))
       }
     },
@@ -69,11 +74,6 @@
       "ピアノ・木曜とギター・月曜が余分にできるため、この分け方は適さない",
       ["元と同じ二行だけが戻る", "外部キーを付ければ余分な組はできない", "曜日が二つなので分解後は結合できない"],
       "分解すると、どの楽器がどの曜日に対応するかが消えます。同じ生徒の楽器2つと曜日2つは4通りに組み合わさります。二つの情報が独立しているときに限り、この分解で余分な組はできません。"),
-    question("db-transaction", "教科書の予習", "データベース工学 教科書 p.12（一般的な予習。第12回スライド未確認）",
-      "一つのトランザクションで注文行を追加してから在庫を減らす。在庫不足のため後半を実行できなかった。注文と在庫の食い違いを避けるため、処理全体をどうするか。",
-      "ROLLBACKで注文の追加を含めて取り消す",
-      ["COMMITで注文だけ確定する", "SELECTを実行して注文だけ残す", "注文を先に確定してからROLLBACKする"],
-      "途中で失敗したときは、確定前に一連の処理を取り消します。注文の追加と在庫の減算を両方成立させるか、どちらも確定させないかという性質が原子性です。"),
     question("dm-recall", "知識工学の復習", "データマイニング 教科書 p.5 ／ 第10回 PDF p.75–76（学習用とテスト用の区別）",
       "テストデータでTP＝8、FP＝4、FN＝2、TN＝6だった。「実際に陽性だった観測のうち、どれだけ見逃さずに拾えたか」を表す指標と、その値を選びなさい。",
       "再現率。8÷(8＋2)＝0.80",
