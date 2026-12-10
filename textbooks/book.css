@@ -109,6 +109,7 @@ li { margin-bottom: 1.1mm; padding-left: 1mm; }
   html, body { background: white; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .reader-nav, .chapter-practice-link { display: none; }
   .page { margin: 0; width: 210mm; min-height: 297mm; }
+  .mining .cover .running { margin-bottom: 9mm; }
 }
 @media screen and (min-width: 795px) {
   .page:has(.chapter-practice-link) { padding-bottom: 27mm; }

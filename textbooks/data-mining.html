@@ -15,7 +15,7 @@
   <h1>データマイニング</h1>
   <p class="sub">データを数え、予測を確かめる</p>
   <p class="lead">50件中45件が当たれば正解率は90%です。学習に使った50件か、初めて見る50件かで、その数字の意味は変わります。</p>
-  <p class="scope"><strong>収録範囲</strong>：第8〜11回の講義と演習。以前の範囲は後半で使うものに絞りました。第12回は予習です。</p>
+  <p class="scope"><strong>収録範囲</strong>：第8〜12回の講義と演習。以前の範囲は後半で使うものに絞りました。</p>
   <nav class="contents" aria-label="目次">
     <a href="#basics"><span>基礎　データの形と手法を見分ける</span><span>02</span></a>
     <a href="#proportion"><span>第8回　比率の点推定と信頼区間</span><span>03</span></a>
@@ -30,10 +30,11 @@
     <a href="#importance"><span>第11回　ワインの変数重要度</span><span>12</span></a>
     <a href="#margin"><span>第11回　SVMとマージン</span><span>13</span></a>
     <a href="#kernels"><span>第11回　カーネルとXOR</span><span>14</span></a>
-    <a href="#preview"><span>予習　距離と自己組織化マップ</span><span>15</span></a>
-    <a href="#practice"><span>確認問題と解答</span><span>16</span></a>
+    <a href="#preview"><span>第12回　片側t検定と距離</span><span>15</span></a>
+    <a href="#som"><span>第12回　SOMの学習とマップの読み方</span><span>16</span></a>
+    <a href="#practice"><span>確認問題と解答</span><span>17</span></a>
   </nav>
-  <footer class="foot"><span>参照ページは、各講義PDFの先頭を1とした番号。</span><span class="folio">01 / 16</span></footer>
+  <footer class="foot"><span>参照ページは、各講義PDFの先頭を1とした番号。</span><span class="folio">01 / 17</span></footer>
 </section>
 
 <section class="page" id="basics">
@@ -52,7 +53,7 @@
   <div class="formula">標準化 z＝(x−平均) / 標準偏差<br>0〜1変換 x′＝(x−最小値) / (最大値−最小値)</div>
   <p>12〜32℃を0〜1にそろえるなら、22℃は (22−12)÷(32−12)＝0.5です。テストデータにも、学習時に決めた12℃と32℃を使います。全件が同じ値の列は、分母が0になるので別に扱います。</p>
   <div class="callout"><p><strong>似た形の図を区別します。</strong> 樹形図は、どのグループを先にまとめたかを示します。決定木は、条件を順にたどって予測を出します。</p></div>
-  <footer class="foot"><span>参照：第3回 PDF p.24, 30–34、第4回 p.28, 41–48、第5回 p.38–43、第6回 p.24–27</span><span class="folio">02 / 16</span></footer>
+  <footer class="foot"><span>参照：第3回 PDF p.24, 30–34、第4回 p.28, 41–48、第5回 p.38–43、第6回 p.24–27</span><span class="folio">02 / 17</span></footer>
 </section>
 
 <section class="page" id="proportion">
@@ -85,7 +86,7 @@ p_hat &lt;- 30 / n
 p_hat + c(-1, 1) * 1.96 * sqrt(p_hat * (1-p_hat) / n)</pre>
   <p>95%は、同じやり方で標本を取り直して区間を作ると、その約95%が真の割合を含む、という意味です。真の割合が毎回動くわけではありません。</p>
   <p>講義の式は正規近似です。人数が少ない場合や割合が0または1に近い場合は注意が必要です。人数を増やして幅を狭めても、調査相手の選び方による偏りは消えません。</p>
-  <footer class="foot"><span>参照：第8回 PDF p.6–21, 41–43、DM小テスト3 問2</span><span class="folio">03 / 16</span></footer>
+  <footer class="foot"><span>参照：第8回 PDF p.6–21, 41–43、DM小テスト3 問2</span><span class="folio">03 / 17</span></footer>
 </section>
 
 <section class="page" id="aic">
@@ -112,7 +113,7 @@ selected &lt;- MASS::stepAIC(full, trace=FALSE)
 formula(selected)  # mpg ~ wt + qsec + am
 AIC(full, selected)</pre>
   <p class="small"><code>stepAIC</code> と <code>AIC()</code> では値の基準が異なる場合があるので、同じ関数で比較します。<a href="https://stat.ethz.ch/R-manual/R-devel/library/stats/html/AIC.html">R公式 AIC</a></p>
-  <footer class="foot"><span>参照：第6回 PDF p.26–33、第8回 p.23–44, 46–58, 73, 76、DM小テスト3 問1・問3</span><span class="folio">04 / 16</span></footer>
+  <footer class="foot"><span>参照：第6回 PDF p.26–33、第8回 p.23–44, 46–58, 73, 76、DM小テスト3 問1・問3</span><span class="folio">04 / 17</span></footer>
 </section>
 
 <section class="page" id="logistic">
@@ -144,7 +145,7 @@ label &lt;- as.integer(p_train &gt;= 0.5)</pre>
     <tr><td>再現率</td><td>実際の陽性のうち拾えた分</td><td>6/(6＋4)＝0.60</td></tr>
     <tr><td>F1値</td><td>適合率と再現率の調和平均</td><td>2×0.75×0.60/(0.75＋0.60)≈0.667</td></tr>
   </tbody></table>
-  <footer class="foot"><span>参照：第8回 PDF p.61–65, 71, 74–75。精度指標は知識工学の復習。第10回 p.75–76へ接続。</span><span class="folio">05 / 16</span></footer>
+  <footer class="foot"><span>参照：第8回 PDF p.61–65, 71, 74–75。精度指標は知識工学の復習。第10回 p.75–76へ接続。</span><span class="folio">05 / 17</span></footer>
 </section>
 
 <section class="page" id="rules">
@@ -171,7 +172,7 @@ label &lt;- as.integer(p_train &gt;= 0.5)</pre>
   <h3>リフトが大きいルールをそのまま採用できない理由</h3>
   <p>リフト1.50は、パンを買った取引では牛乳の購入率が全体の1.5倍だった、という意味です。リフト1なら全体と同じです。ただし、珍しい魚を買った1件でわさびも買われれば、確信度は1÷1で100%になります。割合を見るときは、何件から計算したかも確かめます。</p>
   <div class="callout"><p><strong>後件が複数なら両方ある取引を数えます。</strong> マグロ⇒{醤油, わさび}では、マグロを買った中で、醤油とわさびの両方も買った取引が対象です。なお、相関ルールだけでは、片方の購入がもう片方の原因かは分かりません。</p></div>
-  <footer class="foot"><span>参照：第9回 PDF p.13–26, 29–30（例の取引は学習用）</span><span class="folio">06 / 16</span></footer>
+  <footer class="foot"><span>参照：第9回 PDF p.13–26, 29–30（例の取引は学習用）</span><span class="folio">06 / 17</span></footer>
 </section>
 
 <section class="page" id="apriori">
@@ -197,7 +198,7 @@ inspect(head(sort(rules, by="lift"), 8))</pre>
     <tr><td>棒グラフ</td><td>縦軸を途中から始めると差が大きく見えやすい。平均±標準偏差のエラーバーは、平均の信頼区間とは別。</td></tr>
     <tr><td>尺度</td><td>名義：分類、順序：大小、間隔：差、比例：比。摂氏温度の差には意味があるが、20℃を10℃の2倍とは言わない。</td></tr>
   </tbody></table>
-  <footer class="foot"><span>参照：第9回 PDF p.5–11, 27–28, 32–49、配布コード5・6</span><span class="folio">07 / 16</span></footer>
+  <footer class="foot"><span>参照：第9回 PDF p.5–11, 27–28, 32–49、配布コード5・6</span><span class="folio">07 / 17</span></footer>
 </section>
 
 <section class="page" id="mean">
@@ -224,7 +225,7 @@ xbar + c(-1, 1) * 2.58 * se</pre>
   <div class="callout"><p><strong>分散と標準偏差を入れ替えないようにします。</strong> 母分散が256なら標準偏差は√256＝16です。問題に標本の標準偏差しかなければ、「母標準偏差が既知」という今回の条件とは異なります。</p></div>
   <h3>もう一つのグラフの読み方</h3>
   <p>2、4、8、16と値が倍になるデータは、縦軸を対数にすると等間隔に並びます。対数の軸で同じ間隔なのは、同じ差ではなく同じ倍率です。Rでは <code>plot(x, y, log="y")</code> と書きます。</p>
-  <footer class="foot"><span>参照：第10回 PDF p.6–10, 12–31, 37–38</span><span class="folio">08 / 16</span></footer>
+  <footer class="foot"><span>参照：第10回 PDF p.6–10, 12–31, 37–38</span><span class="folio">08 / 17</span></footer>
 </section>
 
 <section class="page" id="cart">
@@ -252,7 +253,7 @@ xbar + c(-1, 1) * 2.58 * se</pre>
   </ol>
   <p>左右を単純平均すると、4件の側と6件の側を同じ重さで扱います。各データを等しく数えたいので、箱ごとの件数で重みを付けます。</p>
   <div class="callout"><p>知識工学で使ったエントロピーも、クラスの混ざりを表す指標です。この講義でジニ不純度を指定されたときは、割合の二乗を使います。</p></div>
-  <footer class="foot"><span>参照：第10回 PDF p.33–45、演習課題3。図は二分割の練習用に作成。</span><span class="folio">09 / 16</span></footer>
+  <footer class="foot"><span>参照：第10回 PDF p.33–45、演習課題3。図は二分割の練習用に作成。</span><span class="folio">09 / 17</span></footer>
 </section>
 
 <section class="page" id="forest">
@@ -278,7 +279,7 @@ fit &lt;- randomForest::randomForest(
 mean(predict(fit, test) == test$y)</pre>
   <p>一本の決定木とランダムフォレストを比べるときは、同じ50件でテストします。違う50件を使うと、正解率の差がモデルの違いなのか、問題の難しさなのか分かりません。分割を変えて繰り返す場合は、正解率の平均とばらつきの両方を見ます。</p>
   <div class="callout"><p>種類 <code>y</code> は正解なので、入力には入れません。木の本数などは学習側の検証で決めます。最後のテスト結果を見て何度も設定を変えると、未知データでの精度を高く見積もるおそれがあります。</p></div>
-  <footer class="foot"><span>参照：第10回 PDF p.46–76、演習課題4–7・配布コード4–7、wine.csv列名</span><span class="folio">10 / 16</span></footer>
+  <footer class="foot"><span>参照：第10回 PDF p.46–76、演習課題4–7・配布コード4–7、wine.csv列名</span><span class="folio">10 / 17</span></footer>
 </section>
 
 <section class="page" id="testing">
@@ -300,7 +301,7 @@ j &lt;- c(12.4, 14.2, 13.2, 14.5, 15.3, 12.8)
 t.test(s, j)  # Welchの両側検定。p値は約0.0217</pre>
   <p><strong>p値</strong>は、帰無仮説の下で、観測した値以上に極端な検定統計量が出る確率です。<strong>0.01 &lt; 0.0217 &lt; 0.05</strong> なので、5%では棄却し、1%では棄却できません。「棄却できない」は「同じと証明した」ではありません。</p>
   <p class="small">講義p.15は等分散を仮定する式です。Rで同じ仮定を置くなら <code>var.equal=TRUE</code> と指定し、この例ではp≈0.0209です。<a href="https://stat.ethz.ch/R-manual/R-devel/library/stats/html/t.test.html">Rの仕様</a></p>
-  <footer class="foot"><span>参照：第11回 PDF p.5–7, 9–22, 42–43、演習課題1–2</span><span class="folio">11 / 16</span></footer>
+  <footer class="foot"><span>参照：第11回 PDF p.5–7, 9–22, 42–43、演習課題1–2</span><span class="folio">11 / 17</span></footer>
 </section>
 
 <section class="page" id="importance">
@@ -330,7 +331,7 @@ varImpPlot(m)</pre>
   </tbody></table>
   <p>講義の例は V13、V10、V7 の順でした。同じCSVでも、テスト用に抜く行や木を作る乱数で順位は変わります。順位は手元の出力を読み、因果関係とは区別します。</p>
   <p class="small">配布CSVの等級列は14列目の <code>y</code> です。講義p.31の「15列目」とは異なるので、列名で参照します。<a href="https://cran.r-project.org/web/packages/randomForest/randomForest.pdf">randomForestの仕様</a></p>
-  <footer class="foot"><span>参照：第11回 PDF p.24–36, 44、演習課題3、配布コード3とwine.csv</span><span class="folio">12 / 16</span></footer>
+  <footer class="foot"><span>参照：第11回 PDF p.24–36, 44、演習課題3、配布コード3とwine.csv</span><span class="folio">12 / 17</span></footer>
 </section>
 
 <section class="page" id="margin">
@@ -354,7 +355,7 @@ varImpPlot(m)</pre>
   <p>課題4の2点 (6, 2) と (2, 4) の中点は (4, 3) です。2点を結ぶ方向は (4, −2) なので、その方向に垂直で中点を通る線は <strong>2(x₁−4)−(x₂−3)＝0</strong>。整理すると <strong>2x₁−x₂−5＝0</strong> です。2点からの距離はどちらも5/√5＝√5です。</p>
   <p>候補の式が与えられたら、各点を代入し、短い方の垂直距離を比べます。長い方や平均で比べると、近い点との距離が足りない線を選んでしまいます。</p>
   <p class="small"><strong>ハードマージン</strong>はすべての点を正しく分けることが条件です。クラスが重なるときは、<strong>ソフトマージン</strong>で違反にペナルティを付けながら境界を求めます。</p>
-  <footer class="foot"><span>参照：第11回 PDF p.37–41, 47–66, 74–77、演習課題4</span><span class="folio">13 / 16</span></footer>
+  <footer class="foot"><span>参照：第11回 PDF p.37–41, 47–66, 74–77、演習課題4</span><span class="folio">13 / 17</span></footer>
 </section>
 
 <section class="page" id="kernels">
@@ -386,22 +387,66 @@ for (k in kernels) {
 }</pre>
   <p>配布コード5のxとyは固定したまま、線形、ガウシアン、多項式、ラプラス、正接を比較します。乱数を <code>set.seed(11)</code> で固定した例では、学習点20個中、線形は15個、ガウシアンは20個を正しく分類しました。これは学習点での比較で、テスト精度ではありません。</p>
   <p class="small">多項式は次数が1のままだと直線に限られます。積の項を扱うなら <code>kpar=list(degree=2)</code> を試します。他のデータには同じ設定が最適とは限りません。<a href="https://cran.r-project.org/web/packages/kernlab/kernlab.pdf">kernlabの仕様</a></p>
-  <footer class="foot"><span>参照：第11回 PDF p.67–74, 78–79、演習課題5と配布コード5（図は学習用）</span><span class="folio">14 / 16</span></footer>
+  <footer class="foot"><span>参照：第11回 PDF p.67–74, 78–79、演習課題5と配布コード5（図は学習用）</span><span class="folio">14 / 17</span></footer>
 </section>
 
-<section class="page preview" id="preview">
-  <div class="running"><b>データマイニング</b><span>予習・講義資料未確認</span></div>
-  <p class="kicker">授業予定の第12回</p>
-  <h2>距離と自己組織化マップ</h2>
-  <p>授業予定に載っている項目の予習です。実際に扱う内容や試験範囲は、講義資料を確認してください。</p>
-  <p>(1,2)から(4,6)へは、横に3、縦に4進みます。直線で進むユークリッド距離は√(3²＋4²)＝5、横と縦の道だけを通るマンハッタン距離は3＋4＝7です。</p>
-  <figure><div class="flow">
-    <div class="node"><b>入力を一つ選ぶ</b>多次元の観測x</div>
-    <div class="node"><b>最も近いユニット</b>格子の各代表ベクトルと距離を比べる</div>
-    <div class="node"><b>近傍ごと更新</b>勝者と近いユニットをxに近づける</div>
-  </div><figcaption>勝者とその近くを一緒に動かすため、似た入力が格子上で近くに並びやすくなります。<a href="https://www.cs.cmu.edu/~bhiksha/courses/deeplearning/Fall.2016/pdfs/kohonen.SOM.pdf">Kohonenの原論文</a></figcaption></figure>
-  <p>SVMでは正解のクラスを使って分類の境界を学びます。SOMでは通常、正解のラベルを与えず、観測同士の似かより方を地図のように表します。</p>
-  <footer class="foot"><span>予定の出典：第11回 PDF p.3。距離の復習：第3回 PDF p.25–30。</span><span class="folio">15 / 16</span></footer>
+<section class="page" id="preview">
+  <div class="running"><b>データマイニング</b><span>第12回</span></div>
+  <p class="kicker">検定とデータの比較</p>
+  <h2>片側t検定と距離</h2>
+  <h3>検定の方向を先に決める</h3>
+  <p>A、Bが独立した2群なら、Rの <code>t.test()</code> は既定でWelchのt検定を使います。
+  「Aの母平均がBより大きい」が対立仮説なら<strong>右片側</strong>、小さいなら左片側、大小を問わず異なるかなら両側です。</p>
+  <pre><code>t.test(A, B, alternative = "greater")  # A &gt; B
+t.test(A, B, alternative = "less")     # A &lt; B
+t.test(A, B)                          # A ≠ B</code></pre>
+  <p>演習課題1ではAの標本平均が73点、Bは69点です。
+  右片側のp値は約0.2501なので、5%水準では帰無仮説を棄却できません。
+  標本でAの平均が高くても、母平均が高いと判断するには証拠が足りない、という結論です。</p>
+  <h3>3種類の距離は、座標の差のまとめ方が違う</h3>
+  <p>P＝(1,2)、Q＝(3,8)を比べます。各座標の差の絶対値は2と6です。</p>
+  <table class="tight"><thead><tr><th scope="col">距離</th><th scope="col">差のまとめ方</th><th scope="col">計算</th></tr></thead><tbody>
+    <tr><th scope="row">ユークリッド（L2）</th><td>二乗して足し、平方根を取る</td><td>√(2²＋6²)＝√40</td></tr>
+    <tr><th scope="row">マンハッタン（L1）</th><td>絶対値を足す</td><td>2＋6＝8</td></tr>
+    <tr><th scope="row">チェビシェフ（L∞）</th><td>絶対値の最大を取る</td><td>max(2,6)＝6</td></tr>
+  </tbody></table>
+  <h3>コサイン類似度は向きを比べる</h3>
+  <p>二つのベクトルの内積を、それぞれの長さの積で割ります。
+  (2,1)と(1,2)なら (2×1＋1×2)÷(√5×√5)＝0.8 です。
+  同じ向きは1、直交は0、反対向きは−1。どちらかの長さが0なら定義できません。</p>
+  <footer class="foot"><span>参照：第12回 PDF p.7–20, 32–44、演習課題1–4</span><span class="folio">15 / 17</span></footer>
+</section>
+
+<section class="page" id="som">
+  <div class="running"><b>データマイニング</b><span>第12回</span></div>
+  <p class="kicker">多次元データの可視化</p>
+  <h2>SOMの学習とマップの読み方</h2>
+  <p><strong>自己組織化マップ（SOM）</strong>は、似た入力が近くに並ぶように、多次元のデータを二次元のマップに配置する手法です。
+  各ノードは、入力と同じ次元の<strong>重みベクトル</strong>を持ちます。</p>
+  <h3>入力に最も近い重みを探す</h3>
+  <p>演習課題6の入力A＝(2,0,3,1)を、2×2マップの各ノードと比べます。
+  左上の重みが(2,0,3,0)なら、距離の二乗は 0²＋0²＋0²＋1²＝1 です。</p>
+  <figure>
+    <table class="tight" aria-label="2×2マップでの入力Aと各ノードの距離の二乗">
+      <tbody>
+        <tr><td><b>左上 w₁：1（勝者）</b></td><td>右上 w₂：2</td></tr>
+        <tr><td>左下 w₃：5</td><td>右下 w₄：8</td></tr>
+      </tbody>
+    </table>
+    <figcaption>表の位置がノードの配置、数字が入力Aとの距離の二乗です。最小を選ぶだけなら平方根は不要です。</figcaption>
+  </figure>
+  <p>学習中は<strong>勝者ノード</strong>だけでなく、マップ上でその近くにあるノードの重みも入力に近づけます。
+  移動するのは重みの値で、マップ上の座標は動きません。
+  k-meansと違ってマップ上の近傍も学習に使うため、似た入力が近くに並びやすくなります。</p>
+  <h3>配置図のラベルとヒートマップの色を区別する</h3>
+  <p><code>iris</code>の例では、標準化した4つの測定値で学習します。
+  品種は学習後に配置図へ載せるラベルで、正解としては使いません。
+  6×6の蜂の巣型ならノードは36個で、各ノードの重みは4次元です。</p>
+  <p>都道府県の例では、県名の位置は地理上の位置ではありません。
+  配置図と同じ座標で、ヒートマップの色が表すノードの重みを読みます。
+  表示する指標を変えるなら、<code>levelplot(Ｂ.漁業 ~ x * y, data = japan.som.df)</code> のように式の左辺だけを替え、同じマップの座標を使います。</p>
+  <p class="small">学習し直すと、初期値の違いで配置が変わることがあります。指標を比べるときは同じ学習結果を使います。</p>
+  <footer class="foot"><span>参照：第12回 PDF p.47–58, 64–67、演習課題4–7、配布コード5・7</span><span class="folio">16 / 17</span></footer>
 </section>
 
 <section class="page" id="practice">
@@ -425,7 +470,7 @@ for (k in kernels) {
   </tbody></table>
   <div class="callout"><p>式を思い出せないときは、「全体100件のうち」なのか「Aを買った20件のうち」なのかを言葉にします。分母を決めると、支持度と確信度のどちらを求めるかも見えてきます。</p></div>
   <p class="small">さらに解く：<a href="https://shosipaniti.github.io/benkyouuuuuu/">学習サイト</a> → 後期 → 「データマイニング 期末 予想問題」「データマイニング 小テスト3」。</p>
-  <footer class="foot"><span>出典：データマイニングの講義PDFと演習（第8〜11回中心）。練習問題と図は学習用に再構成。</span><span class="folio">16 / 16</span></footer>
+  <footer class="foot"><span>出典：データマイニングの講義PDFと演習（第8〜12回中心）。練習問題と図は学習用に再構成。</span><span class="folio">17 / 17</span></footer>
 </section>
 </main>
 </body></html>

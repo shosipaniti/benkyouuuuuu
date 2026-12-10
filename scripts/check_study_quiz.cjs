@@ -322,7 +322,7 @@ async function checkTextbooks(browser, url) {
 
     for (const [subject, file, pageCount, chapter] of [
       ["データベース工学", "database", 13, "#design"],
-      ["データマイニング", "data-mining", 16, "#cart"]
+      ["データマイニング", "data-mining", 17, "#cart"]
     ]) {
       const book = library.getByRole("article", { name: subject, exact: true });
       const pdf = await page.request.get(new URL(await book.getByRole("link", { name: /印刷用PDF/ }).getAttribute("href"), url).href);
@@ -386,11 +386,18 @@ async function checkChapterPractice(browser, url) {
     const storage = await page.evaluate(() => [loadSemester(), loadSemesterActiveSets()]);
     let tested = 0;
 
-    for (const [bookId, count] of [["database", 12], ["data-mining", 15]]) {
+    for (const [bookId, count] of [["database", 12], ["data-mining", 16]]) {
       await page.goto(new URL(`textbooks/${bookId}.html`, url).href);
       const chapters = await page.evaluate((id) => Object.entries(window.TEXTBOOK_CHAPTERS[id].chapters), bookId);
       assert.equal(chapters.length, count);
       assert.equal(await page.locator(".chapter-practice-link").count(), count);
+      if (bookId === "data-mining") {
+        const lecture12 = Object.fromEntries(chapters);
+        assert.equal(await page.locator("#preview .chapter-practice-link").innerText(), "第12回の実践8問を解く →");
+        assert.equal(await page.locator("#som .chapter-practice-link").innerText(), "SOMの実践4問を解く →");
+        assert.equal(lecture12.preview.questions.length, 8);
+        assert.deepEqual(lecture12.som.questions, lecture12.preview.questions.slice(4));
+      }
       for (const [chapterId, chapter] of chapters) {
         await page.locator(`#${chapterId} .chapter-practice-link`).click();
         await page.locator("#chapterPracticeTitle").waitFor({ state: "visible" });
@@ -398,6 +405,10 @@ async function checkChapterPractice(browser, url) {
         assert.equal(await page.locator("#chapterPracticeTitle").innerText(), chapter.title);
         assert.equal(await page.locator("#chapterPracticeReturn").getAttribute("href"), `textbooks/${bookId}.html#${chapterId}`);
         assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.id)), chapter.questions);
+        if (bookId === "data-mining" && chapterId === "preview") {
+          assert.deepEqual(chapter.questions, await page.evaluate(() =>
+            window.DATA_MINING_FINAL_PRACTICAL_QUESTION_DATA.filter((q) => q.lecture === 12).map((q) => q.id)));
+        }
         for (const id of chapter.questions) {
           const question = await page.evaluate(() => filtered()[state.index]);
           assert.equal(question.id, id);
@@ -417,7 +428,7 @@ async function checkChapterPractice(browser, url) {
       }
     }
 
-    assert.equal(tested, 98);
+    assert.equal(tested, 108);
     await page.getByRole("link", { name: "← 教科書", exact: true }).click();
     await page.getByRole("tab", { name: "問題", exact: true }).click();
     assert.equal(await page.locator("#prompt").innerText(), oldPrompt);
@@ -496,7 +507,7 @@ async function run() {
     if (process.argv.includes("--textbooks")) {
       await checkTextbooks(browser, url);
       await checkChapterPractice(browser, url);
-      console.log("PASS: both textbooks, mobile layout, 27 chapter links, 98 answers and references, chapter return, offline round trip");
+      console.log("PASS: both textbooks, mobile layout, 28 chapter links, 108 answers and references, chapter return, offline round trip");
       return;
     }
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });

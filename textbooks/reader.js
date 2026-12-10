@@ -36,7 +36,7 @@ for (const section of document.querySelectorAll("main .page[id]")) {
   const link = document.createElement("a");
   link.className = "chapter-practice-link";
   link.href = `../#chapter-practice/${bookId}/${section.id}`;
-  const label = section.classList.contains("preview") ? "予習問題を解く" : "この章の問題を解く";
+  const label = chapter.linkLabel ?? (section.classList.contains("preview") ? "予習問題を解く" : "この章の問題を解く");
   link.textContent = `${label} →`;
   section.querySelector(".foot").before(link);
 }

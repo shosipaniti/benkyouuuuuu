@@ -1,7 +1,9 @@
 (() => {
-  const chapter = (title, questions) => ({ title, questions });
+  const chapter = (title, questions, linkLabel) => ({ title, questions, linkLabel });
   const db = (...ids) => ids.map((id) => `database-final-pred-${id}`);
   const dm = (...ids) => ids.map((id) => `data-mining-final-${id}`);
+  const dmPractical = (...ids) => ids.map((id) => `data-mining-final-practical-${id}`);
+  const somPractice = dmPractical("16", "16-2", "17", "17-2");
 
   window.TEXTBOOK_CHAPTERS = {
     database: {
@@ -37,7 +39,8 @@
         importance: chapter("ワインの変数重要度", dm("11-08", "11-09", "11-10")),
         margin: chapter("SVMとマージン", [...dm("11-11"), "textbook-dm-svm", ...dm("11-14", "11-16")]),
         kernels: chapter("カーネルとXOR", dm("11-17", "11-18", "11-19", "11-20")),
-        preview: chapter("距離と自己組織化マップ", ["data-mining-compact-03-011", "textbook-dm-som"]),
+        preview: chapter("第12回の実践問題", [...dmPractical("14", "14-2", "15", "15-2"), ...somPractice], "第12回の実践8問を解く"),
+        som: chapter("第12回の実践問題：SOM", somPractice, "SOMの実践4問を解く"),
         practice: chapter("式を使う前に分母を決める", dm("8-15", "9-14", "10-08", "10-16"))
       }
     }
@@ -80,11 +83,6 @@
       "直線Aも直線Bも訓練データの二クラスを誤りなく分ける。境界と最も近い訓練点の距離は、Aが0.2、Bが0.6。最大マージンを重視するなら、二つのうちどちらを選ぶか。",
       "B。最も近い点までの余裕が大きい",
       ["A。最も近い点に境界を寄せるほどよい", "A。距離が小さいほどマージンは大きい", "訓練上の正解数が同じなのでどちらでも同じ"],
-      "両者がデータを分けられるなら、境界近くの点までの距離が大きいBの方が余裕があります。境界の位置に効く近い点がサポートベクトルです。"),
-    question("dm-som", "教科書の予習", "データマイニング 教科書 p.15（一般的な予習。第12回スライド未確認）",
-      "SOMで一つの入力と各代表ベクトルの距離を比べ、格子上のユニットBが最も近かった。学習の更新を適切に説明するものはどれか。",
-      "勝者Bと、その格子上の近傍ユニットを入力に近づける",
-      ["Bにクラスの正解ラベルを与えて分類器を作る", "入力から最も遠いユニットだけを更新する", "すべてのユニットを同じ強さで入力に置き換える"],
-      "勝者だけでなく格子上でその近くにあるユニットも更新します。これを繰り返すと、似た入力が格子上の近い場所に対応しやすくなります。SOMは通常、正解ラベルを使いません。")
+      "両者がデータを分けられるなら、境界近くの点までの距離が大きいBの方が余裕があります。境界の位置に効く近い点がサポートベクトルです。")
   ];
 })();
