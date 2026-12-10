@@ -170,7 +170,7 @@ const databaseFinalSets = [
   ["データベース 小テスト4", "database-quiz4", "DATABASE_QUIZ4_QUESTION_DATA", 15, 0]
 ];
 const miningFinalSets = [
-  ["データマイニング 期末 予想問題", "data-mining-final-prediction", "DATA_MINING_FINAL_PREDICTED_QUESTION_DATA", 67, 1],
+  ["データマイニング 期末 予想問題", "data-mining-final-prediction", "DATA_MINING_FINAL_PREDICTED_QUESTION_DATA", 81, 1],
   ["データマイニング 小テスト3", "data-mining-quiz3", "DATA_MINING_QUIZ3_QUESTION_DATA", 19, 0],
   ["データマイニング 小テスト4", "data-mining-quiz4", "DATA_MINING_QUIZ4_QUESTION_DATA", 19, 0]
 ];
@@ -226,9 +226,10 @@ async function checkOrderedSets(page, context, sets) {
     }
     if (category === "data-mining-final-prediction") {
       assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.lecture)), [
-        ...Array(16).fill(8), ...Array(15).fill(9), ...Array(16).fill(10), ...Array(20).fill(11)
+        ...Array(16).fill(8), ...Array(15).fill(9), ...Array(16).fill(10), ...Array(20).fill(11), ...Array(14).fill(12)
       ]);
       assert.deepEqual(await page.evaluate(() => filtered().filter((q) => q.lecture === 8).map((q) => q.number)), Array.from({ length: 16 }, (_, i) => i + 1));
+      assert.deepEqual(await page.evaluate(() => filtered().filter((q) => q.lecture === 12).map((q) => q.number)), Array.from({ length: 14 }, (_, i) => i + 1));
     } else if (category === "data-mining-quiz3") {
       assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.number)), Array.from({ length: 19 }, (_, i) => i + 1));
       assert.deepEqual(await page.evaluate(() => filtered().map((q) => q.choices.indexOf(q.answer) + 1)), [3, 6, 2, 5, 1, 6, 7, 5, 3, 2, 4, 4, 3, 3, 4, 5, 2, 2, 6]);
@@ -515,7 +516,7 @@ async function run() {
     if (process.argv.includes("--mining-final")) {
       await checkOrderedSets(page, context, miningFinalSets);
       assert.deepEqual(errors, []);
-      console.log("PASS: mining final and quizzes 3 and 4 order, all 105 answers and references, mobile guides, offline reloads");
+      console.log("PASS: mining final and quizzes 3 and 4 order, answers and references, mobile guides, offline reloads");
       return;
     }
     if (process.argv.includes("--physics-quiz4")) {

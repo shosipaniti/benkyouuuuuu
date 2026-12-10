@@ -454,10 +454,34 @@
           "線形はvanilladot、ガウシアンはrbfdot、多項式はpolydot、ラプラスはlaplacedot、正接はtanhdotです。同じxとyでkernelだけを切り替えると比較しやすくなります。",
           "次数1の多項式ではXORを分ける積の項を扱えません。次数2なら扱えます。学習点が分離できたかと、未知データに強いかは分けて考えます。"
         ], "fit <- kernlab::ksvm(x, factor(y), type='C-svc', kernel='rbfdot')\nplot(fit, data=x)")
-      ], "SVMでは、平均の距離ではなく最も近い点までの垂直距離を比べます。")
+      ], "SVMでは、平均の距離ではなく最も近い点までの垂直距離を比べます。"),
+      dm("distance-and-som", "第12回 片側t検定・距離・SOM", [
+        { lecture: 12, pages: [7, 8, 9, 14, 17, 18, 19, 20, 32, 33, 34, 35, 37, 39, 41, 42, 43, 44, 46, 47, 49, 50, 52, 54, 55, 56, 57, 58, 61, 64, 65, 66, 67, 69] }
+      ], "片側検定は引数の順、距離は座標差の扱い、SOMは勝者ノードとマップの読み方を押さえます。", [
+        steps("右片側Welch検定｜p.7–20, 42", [
+          "A学部の平均は73点、B学部は69点ですが、箱ひげ図の中央値は両方70点です。箱ひげ図は分布の比較に使い、有意差の判定は検定で行います。",
+          "Aの母平均がBより大きいかを調べるなら、第1引数をAにして alternative='greater' とします。less は逆向き、two.sided は両側です。",
+          "課題1の右片側p値は約0.2501で、0.05より大きいため棄却できません。Aの母平均が大きいとは言えず、両群が同じだと証明したわけでもありません。"
+        ], "A <- c(70,65,80,58,69,79,90)\nB <- c(68,79,58,57,72,80)\nc(mean(A), mean(B))\nboxplot(A, B, names=c('A','B'))\nt.test(A, B, alternative='greater')$p.value"),
+        steps("距離とコサイン類似度｜p.32–44", [
+          "差ベクトルには符号を残します。(4, −3)−(−6, 7)＝(10, −10)です。",
+          "ユークリッド距離は二乗和の平方根で√200、マンハッタン距離は絶対値の和で20、チェビシェフ距離は絶対値の最大で10です。",
+          "コサイン類似度は内積÷長さの積です。(1, 3)と(2, 6)は同じ方向で1、(1, 3)と(−2, −6)は逆方向で−1です。どちらかがゼロベクトルなら計算できません。"
+        ], "a <- c(4,-3); b <- c(-6,7); d <- a-b\nc(L2=sqrt(sum(d^2)), L1=sum(abs(d)), Linf=max(abs(d)))\nu <- c(1,3); v <- c(2,6)\nsum(u*v) / sqrt(sum(u^2)*sum(v^2))"),
+        steps("勝者ノードを計算する｜p.47–58, 64, 66", [
+          "マップは2次元でも、各ノードの重みベクトルは入力と同じ次元です。勝者ノードはマップ上の座標ではなく、入力と重みベクトルのユークリッド距離で決めます。",
+          "平方根は距離の順序を変えないので二乗和だけを比較できます。課題6のAではw₁〜w₄への距離の二乗が1、2、5、8で、左上のw₁が勝者です。Bもw₁、Cは右下のw₄です。",
+          "学習では勝者だけでなく、マップ上の近傍ノードの重みも入力に近づけます。これは教師なし学習で、品種などのラベルは学習後の表示に使えます。"
+        ], "w <- rbind(c(2,0,3,0), c(2,1,3,0), c(0,0,2,1), c(0,0,1,1))\nx <- c(2,0,3,1)\nd2 <- rowSums(sweep(w, 2, x, '-')^2)\nwhich.min(d2)"),
+        steps("配置図と産業別ヒートマップ｜p.49, 57, 58, 65–67", [
+          "配布コード5はirisの測定値4列を標準化し、6×6の蜂の巣型マップを学習します。品種は配置図の色とラベルにだけ使います。",
+          "配布コード7は都道府県名を抜いた数値列を学習に使います。配置図に名前を表示し、ヒートマップでは同じマップ位置で指定した産業のノード重みを読みます。",
+          "表示する産業を替えるなら levelplot() の式の左辺を差し替えます。ヒートマップの値はノードの代表値であり、個々の都道府県の値そのものではありません。位置や向きも学習の初期値で変わることがあります。"
+        ], "plot(japan.som, type='mapping', labels=dat[, 1])\nlevelplot(Ｂ.漁業 ~ x * y, data=japan.som.df,\n          panel=panel.voronoi, aspect='iso', main='Ｂ.漁業')")
+      ], "勝者を選ぶときは元の変数空間の距離、図を読むときはマップ上の位置を使います。")
     ];
     guides["data-mining-final-prediction"] = guide("データマイニング 期末の要点", tabs, window.DATA_MINING_FINAL_PREDICTED_QUESTION_DATA, [],
-      { 8: "estimation-logistic", 9: "association-rules", 10: "decision-forest", 11: "importance-svm" });
+      { 8: "estimation-logistic", 9: "association-rules", 10: "decision-forest", 11: "importance-svm", 12: "distance-and-som" });
     if (window.DATA_MINING_FINAL_PRACTICAL_QUESTION_DATA) {
       const practiceTabs = [miningTabs.find((tab) => tab.id === "slides"), ...tabs];
       guides["data-mining-final-practical"] = guide("データマイニング 期末実践の要点", practiceTabs,
