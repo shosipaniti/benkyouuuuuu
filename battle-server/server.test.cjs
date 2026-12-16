@@ -141,19 +141,21 @@ test("six players finish five shared rounds, one score per answer, no answers be
     const reviews = await Promise.all(players.map(player => player.take("state", s => s.phase === "review")));
     assert.equal(reviews[1].question.correct, correct);
     assert.equal(reviews[1].question.explanation, "解説");
-    assert.ok(!("missed" in reviews[1]));
+    assert.ok(!("history" in reviews[1]));
     assert.equal(reviews[0].players.find(p => p.id === reviews[0].you).score, n);
     host.send({ type: "next", round: n });
   }
   const result = await host.take("state", s => s.phase === "finished");
   assert.deepEqual(result.players.map(p => p.score), [5, 0, 0, 0, 0, 0]);
-  assert.deepEqual(result.missed, []);
+  assert.equal(result.history.length, 5);
+  assert.ok(result.history.every(item => item.correct && item.selection === item.answer));
   const guestResult = await players[1].take("state", s => s.phase === "finished");
-  assert.deepEqual(guestResult.missed.map(item => [item.round, item.selection, item.answer]), [
+  assert.ok(guestResult.history.every(item => !item.correct));
+  assert.deepEqual(guestResult.history.map(item => [item.round, item.selection, item.answer]), [
     [1, "不正解", "正解"], [2, "不正解", "正解"], [3, "不正解", "正解"],
     [4, "不正解", "正解"], [5, "不正解", "正解"]
   ]);
-  assert.ok(guestResult.players.every(player => !("missed" in player)));
+  assert.ok(guestResult.players.every(player => !("history" in player)));
   host.send({ type: "restart" });
   const reset = await host.take("state", s => s.phase === "lobby");
   assert.ok(reset.players.every(p => p.score === 0));
@@ -238,7 +240,8 @@ test("unanswered questions appear after results and survive a refresh", async t 
   await host.take("state", s => s.phase === "review");
   host.send({ type: "next", round: 1 });
   const result = await guest.take("state", s => s.phase === "finished");
-  assert.deepEqual(result.missed, [{
+  assert.deepEqual(result.history, [{
+    correct: false,
     round: 1, prompt: play.question.prompt, answer: "正解", selection: null,
     explanation: "解説", reference: "参照", set: "練習問題"
   }]);
@@ -246,7 +249,7 @@ test("unanswered questions appear after results and survive a refresh", async t 
   const resumed = await connect(server.ws);
   resumed.send({ type: "resume", code, token });
   await resumed.take("joined");
-  assert.deepEqual((await resumed.take("state", s => s.phase === "finished")).missed, result.missed);
+  assert.deepEqual((await resumed.take("state", s => s.phase === "finished")).history, result.history);
   host.send({ type: "restart" });
   await host.take("state", s => s.phase === "lobby");
   host.send({ type: "start" });
@@ -256,7 +259,9 @@ test("unanswered questions appear after results and survive a refresh", async t 
   }
   await host.take("state", s => s.phase === "review");
   host.send({ type: "next", round: 1 });
-  assert.deepEqual((await resumed.take("state", s => s.phase === "finished")).missed, []);
+  const history = (await resumed.take("state", s => s.phase === "finished")).history;
+  assert.equal(history.length, 1);
+  assert.equal(history[0].correct, true);
 });
 
 test("written question is opt-in, gets more time, and reports the fastest answer", async t => {

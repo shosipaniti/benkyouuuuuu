@@ -55,18 +55,18 @@ async function main() {
       await guest.screenshot({ path: join(shots, "battle-mobile.png"), fullPage: true });
     }
     const sources = new Set();
-    const missed = [];
+    const prompts = [];
     for (let round = 1; round <= 5; round += 1) {
       for (const page of [host, guest]) {
         await page.getByRole("heading", { name: round + " / 5 問", exact: true }).waitFor();
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
         const prompt = await page.locator("#prompt").textContent();
+        if (page === guest) prompts.push(prompt);
         const correct = byPrompt.get(prompt).answer;
         const options = await page.locator(".choice").allTextContents();
         let index = options.indexOf(correct);
         assert.notEqual(index, -1);
         if (page === guest && round <= 2) {
-          missed.push(prompt);
           if (round === 2) continue;
           index = options.findIndex(option => option !== correct);
         }
@@ -91,16 +91,19 @@ async function main() {
     await host.getByRole("heading", { name: "対戦結果" }).waitFor();
     await guest.getByRole("heading", { name: "対戦結果" }).waitFor();
     assert.match(await guest.locator("#waiting").innerText(), /3 \/ 5点/);
-    assert.equal(await host.locator("#missed-note").innerText(), "全問正解です。復習する問題はありません。");
-    assert.deepEqual(await guest.locator(".missed-prompt").allTextContents(), missed);
+    assert.match(await host.locator("#missed-note").innerText(), /^正解 5問/);
+    assert.deepEqual(await host.locator(".missed-prompt").allTextContents(), prompts);
+    assert.deepEqual(await guest.locator(".missed-prompt").allTextContents(), prompts);
+    await guest.locator("#missed-only").check();
+    assert.deepEqual(await guest.locator(".missed-prompt:visible").allTextContents(), prompts.slice(0, 2));
     assert.match(await guest.locator("#missed-note").innerText(), /不正解 1問 ／ 未回答 1問/);
     await guest.reload();
-    await guest.getByRole("heading", { name: "復習する問題" }).waitFor();
-    assert.deepEqual(await guest.locator(".missed-prompt").allTextContents(), missed);
+    await guest.getByRole("heading", { name: "今回の回答履歴" }).waitFor();
+    assert.deepEqual(await guest.locator(".missed-prompt:visible").allTextContents(), prompts);
     const first = guest.locator("#missed-questions details").first();
     await first.locator("summary").click();
     assert.ok(await first.getByText("あなたの回答", { exact: true }).isVisible());
-    assert.equal(await first.locator(".feedback-answer-value").first().textContent(), byPrompt.get(missed[0]).answer);
+    assert.equal(await first.locator(".feedback-answer-value").first().textContent(), byPrompt.get(prompts[0]).answer);
     assert.equal(await guest.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     if (shots) await guest.screenshot({ path: join(shots, "battle-mobile-results.png"), fullPage: true });
     await host.getByRole("button", { name: "もう一度対戦する" }).click();
@@ -140,6 +143,8 @@ async function main() {
     assert.match(await guest.locator("#scores li").last().innerText(), /2位.*部屋主/);
     assert.equal(await guest.locator("#scores .score-time").count(), 2);
     assert.match(await guest.locator("#waiting").innerText(), /1位！/);
+    assert.equal(await guest.locator(".missed-prompt").textContent(), writtenPrompt);
+    assert.equal(await guest.locator(".missed-label").textContent(), "第1問 · 正解");
     assert.deepEqual(errors, []);
     console.log("Browser battle passed: mobile + desktop, taps, written round, private review, fastest time and tiebreak");
   } finally {

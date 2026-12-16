@@ -141,10 +141,10 @@ function createBattleServer({
       const state = { ...publicState, you: player.id, selection: recorded?.selection ?? null };
       if (reveal) state.correct = recorded?.correct ?? false;
       if (room.phase === "finished") {
-        state.missed = player.missed.map(({ index, selection }) => {
+        state.history = player.history.map(({ selection, correct }, index) => {
           const entry = room.deck[index];
           const { prompt, answer, explanation, reference, set } = entry;
-          return { round: index + 1, prompt, answer, selection: answerText(entry, selection), explanation, reference, set };
+          return { round: index + 1, prompt, answer, correct, selection: answerText(entry, selection), explanation, reference, set };
         });
       }
       send(player.client, state);
@@ -165,11 +165,8 @@ function createBattleServer({
         if (!fastest || recorded.ms < fastest.ms) fastest = { names: [player.name], ms: recorded.ms };
         else if (recorded.ms === fastest.ms) fastest.names.push(player.name);
       }
-      if (recorded?.correct) {
-        player.score += 1;
-      } else {
-        player.missed.push({ index: room.round, selection: recorded?.selection ?? null });
-      }
+      if (recorded?.correct) player.score += 1;
+      player.history.push({ selection: recorded?.selection ?? null, correct: recorded?.correct ?? false });
     }
     room.fastest = fastest;
     broadcast(room);
@@ -273,7 +270,7 @@ function createBattleServer({
         if (room.phase !== "lobby") return error(client, "対戦が始まっています。次の対戦までお待ちください。");
         if (room.players.size >= MAX_PLAYERS) return error(client, "この部屋は満員です（最大6人）。");
       }
-      const player = { id: randomBytes(8).toString("hex"), token: token(), name, score: 0, totalMs: 0, missed: [], client: null };
+      const player = { id: randomBytes(8).toString("hex"), token: token(), name, score: 0, totalMs: 0, history: [], client: null };
       room.players.set(player.id, player);
       return attach(client, room, player);
     }
@@ -332,7 +329,7 @@ function createBattleServer({
       for (const member of room.players.values()) {
         member.score = 0;
         member.totalMs = 0;
-        member.missed.length = 0;
+        member.history.length = 0;
       }
       return broadcast(room);
     }

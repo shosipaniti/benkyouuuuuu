@@ -45,7 +45,7 @@ main { padding-block: 20px 36px; }
 #set-options label + label { border-top: 1px solid var(--line); }
 #set-options input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 #written-setting .toggle-row { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; cursor: pointer; }
-#allow-written { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--accent); }
+#allow-written, #missed-only { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--accent); }
 .written-note { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
 input:not([type="radio"]), select, button, textarea {
   font: inherit; min-height: 44px; border: 1px solid #adbdb4; border-radius: 6px;
@@ -116,6 +116,9 @@ button:not(:disabled):hover { filter: brightness(.95); }
 #missed-questions li + li { border-top: 1px solid var(--line); }
 #missed-questions summary { padding: 12px 4px; cursor: pointer; }
 .missed-label { color: var(--bad); font-size: 14px; font-weight: 700; }
+.answered-correctly .missed-label { color: var(--ok); }
+.history-filter { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.history-filter:has(input:checked) + ol .answered-correctly { display: none; }
 .missed-prompt { display: block; padding-left: 16px; }
 #missed-questions .feedback { margin: 0 4px 12px 20px; }
 #missed-questions .feedback-answer:first-child { padding-top: 0; border: 0; margin-top: 0; }

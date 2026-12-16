@@ -243,18 +243,21 @@ function reviewDetail({ answer, selection, explanation, reference, set }) {
   return content;
 }
 
-function renderMissed(missed) {
-  const unanswered = missed.filter(item => item.selection === null).length;
-  $("missed-note").textContent = missed.length
-    ? "不正解 " + (missed.length - unanswered) + "問 ／ 未回答 " + unanswered + "問"
-    : "全問正解です。復習する問題はありません。";
-  $("missed-questions").replaceChildren(...missed.map(item => {
+function renderHistory(history) {
+  const unanswered = history.filter(item => item.selection === null).length;
+  const correct = history.filter(item => item.correct).length;
+  $("missed-note").textContent = "正解 " + correct + "問 ／ 不正解 " + (history.length - correct - unanswered) + "問 ／ 未回答 " + unanswered + "問";
+  const filter = $("missed-only");
+  filter.checked = false;
+  filter.parentElement.hidden = correct === history.length || correct === 0;
+  $("missed-questions").replaceChildren(...history.map(item => {
     const li = document.createElement("li");
+    li.classList.toggle("answered-correctly", item.correct);
     const details = document.createElement("details");
     const summary = document.createElement("summary");
     const label = document.createElement("span");
     label.className = "missed-label";
-    label.textContent = "第" + item.round + "問 · " + (item.selection === null ? "未回答" : "不正解");
+    label.textContent = "第" + item.round + "問 · " + (item.selection === null ? "未回答" : item.correct ? "正解" : "不正解");
     const prompt = document.createElement("span");
     prompt.className = "question missed-prompt";
     prompt.textContent = item.prompt;
@@ -317,8 +320,8 @@ function render() {
   }
   $("scoring-note").hidden = !hasTimes;
   $("score-title").textContent = hasTimes ? "順位と回答合計" : "参加者と得点";
-  $("result-review").hidden = phase !== "finished" || !Array.isArray(state.missed);
-  if (phase === "finished" && stageChanged && Array.isArray(state.missed)) renderMissed(state.missed);
+  $("result-review").hidden = !isFinished || !Array.isArray(state.history);
+  if (isFinished && stageChanged && Array.isArray(state.history)) renderHistory(state.history);
   $("start").hidden = !owner || phase !== "lobby";
   $("start").disabled = !active || liveCount < 2;
   $("next").hidden = !owner || !isReview;
