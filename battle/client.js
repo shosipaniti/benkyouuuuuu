@@ -160,12 +160,25 @@ function connect() {
       }
       case "joined":
         pending = false;
-        saveSession({ code: data.code, token: data.token });
+        saveSession({ code: data.code, token: data.token, reviews: session?.code === data.code ? session.reviews : [] });
         updateRoomUrl(data.code);
         $("room-code").value = data.code;
         notice("");
         break;
       case "state":
+        // Older servers only send missed questions at the end of the match.
+        if (session && data.phase === "lobby" && session.reviews?.length) saveSession({ ...session, reviews: [] });
+        if (session && data.phase === "review") {
+          const reviews = session.reviews || [];
+          reviews[data.round - 1] = { round: data.round, prompt: data.question.prompt,
+            correct: data.correct, ...reviewFields(data) };
+          saveSession({ ...session, reviews });
+        }
+        if (data.phase === "finished" && !data.history && data.missed) {
+          const reviews = [...(session?.reviews || [])];
+          for (const item of data.missed) reviews[item.round - 1] = { ...item, correct: false };
+          data.history = reviews.filter(Boolean);
+        }
         if (state?.phase === "question" && data.phase === "review") sending = false;
         if (data.selection !== null) sending = false;
         state = data;
@@ -213,6 +226,16 @@ function showText(id, text) {
   $(id).hidden = !text;
   $(id).textContent = text || "";
 }
+function reviewFields({ question, selection, sets }) {
+  const written = question.type === "text";
+  return {
+    answer: written ? question.answer : question.choices[question.correct],
+    selection: written ? selection : question.choices[selection] ?? null,
+    explanation: question.explanation, reference: question.reference,
+    set: sets.length > 1 ? question.set : ""
+  };
+}
+
 function reviewDetail({ answer, selection, explanation, reference, set }) {
   const content = document.createDocumentFragment();
   const fields = document.createElement("dl");
@@ -359,12 +382,7 @@ function render() {
     const correct = state.correct ?? (selection === question.correct);
     $("review").className = "feedback " + (selection === null ? "neutral" : correct ? "ok" : "bad");
     $("verdict").textContent = selection === null ? "未回答" : correct ? "正解" : "不正解";
-    $("review-detail").replaceChildren(reviewDetail({
-      answer: written ? question.answer : question.choices[question.correct],
-      selection: written ? selection : question.choices[selection] ?? null,
-      explanation: question.explanation, reference: question.reference,
-      set: state.sets.length > 1 ? question.set : ""
-    }));
+    $("review-detail").replaceChildren(reviewDetail(reviewFields(state)));
   }
 
   showText("waiting", phase === "lobby" ? liveCount + " / 6人が接続中" + (owner
